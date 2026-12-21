@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ubperf · 互连流量</title>
+  <style>
+    :root {
+      --ink: #152e44;
+      --mid: #50677a;
+      --tx: #137bbd;
+      --rx: #008670;
+      --line: #dce5ed;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f2f6fa;
+      color: var(--ink);
+      font:
+        15px/1.55 "Segoe UI",
+        Arial,
+        "Microsoft YaHei",
+        "Droid Sans Fallback",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main,
+    header div {
+      max-width: 1250px;
+      margin: auto;
+      padding: 0 3%;
+    }
+    header {
+      background: #102a43;
+      color: white;
+    }
+    header div,
+    .row,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    header div {
+      padding-block: 17px;
+    }
+    strong {
+      font-size: 23px;
+    }
+    header span {
+      color: #b5cddd;
+    }
+    small,
+    footer {
+      font-size: 13px;
+      color: var(--mid);
+    }
+    .push {
+      margin-left: auto;
+    }
+    h1 {
+      font-size: 26px;
+      margin: 22px 0 12px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      border: 1px solid #c4d4e1;
+      background: white;
+      border-radius: 7px;
+      padding: 6px 12px;
+      color: var(--ink);
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover,
+    button.active {
+      color: white;
+      background: #125c91;
+      border-color: #125c91;
+    }
+    nav {
+      gap: 6px;
+      margin: 8px 0;
+    }
+    input {
+      width: 175px;
+    }
+    .warn {
+      border-left: 4px solid #df913b;
+      background: #fff2db;
+      padding: 9px 14px;
+      margin: 14px 0;
+      color: #784607;
+    }
+    .warn:empty {
+      display: none;
+    }
+    section {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      margin: 14px 0;
+      overflow: hidden;
+    }
+    section > .row {
+      padding: 14px 20px;
+    }
+    .table {
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      padding: 10px 14px;
+      border-top: 1px solid var(--line);
+    }
+    th {
+      background: #f7fafc;
+      font-weight: 500;
+      font-size: 13px;
+      color: var(--mid);
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+      padding-left: 20px;
+    }
+    tr:hover {
+      background: #f4faff;
+    }
+    code {
+      font-size: 14px;
+    }
+    .tx {
+      color: var(--tx);
+    }
+    .rx {
+      color: var(--rx);
+    }
+    .rate {
+      width: 27%;
+      min-width: 202px;
+    }
+    .track {
+      display: inline-block;
+      width: 45%;
+      height: 10px;
+      background: #edf2f7;
+      margin-right: 10px;
+      vertical-align: middle;
+      border-radius: 3px;
+      text-align: left;
+    }
+    .track i {
+      display: block;
+      height: 100%;
+      border-radius: 3px;
+      background: currentColor;
+    }
+    #timeline {
+      display: flex;
+      gap: 5px;
+      padding: 10px 20px;
+      overflow: auto;
+    }
+    #timeline button {
+      flex: 1;
+      min-width: 64px;
+      height: 75px;
+      position: relative;
+      background: #f2f6fa;
+      padding: 4px;
+      font-size: 12px;
+      border-color: transparent;
+    }
+    #timeline button.active,
+    #timeline button:hover {
+      border-color: #3c7699;
+      background: #e5f2fa;
+      color: var(--ink);
+    }
+    #timeline b {
+      display: inline-block;
+      width: 18%;
+      max-width: 28px;
+      vertical-align: bottom;
+      margin: 0 1px;
+    }
+    #timeline div {
+      height: 42px;
+      line-height: 42px;
+    }
+    [hidden] {display:none!important}
+    select {max-width:100%}
+    #explore {padding:16px;overflow:auto}
+    #explore .row {padding:0 0 12px}
+    #visual {min-width:0}
+    #explore .row {gap:8px}
+    #explore select {font-size:14px}
+    #legend {margin-left:auto}
+    .source {display:grid;grid-template-columns:220px 1fr;align-items:center;border-top:1px solid var(--line);padding:14px 0;gap:22px}
+    .summary {display:grid;gap:2px;padding-left:10px;border-left:3px solid #91bada}
+    .summary h2 {font-size:16px}
+    .summary small {font-weight:400;font-size:12px}
+    .summary strong {font-size:19px;overflow-wrap:anywhere}
+    .groups,.chips {display:flex;gap:12px 20px;flex-wrap:wrap}
+    .chips {gap:4px;margin-top:3px}
+    .cluster small {font-size:12px}
+    .heat {font-size:12px;padding:7px;min-width:32px;font-weight:600;border:none;border-radius:5px}
+    .heat:hover,.heat:focus-visible {outline:2px solid var(--ink);outline-offset:1px}
+    .heat:disabled {background:white;border:1px dashed #b7c8d5;color:#637487;cursor:default}
+    .matrices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(490px,100%),1fr));gap:14px}
+    .matrixWrap {overflow:auto}
+    .matrix {display:grid;gap:4px;align-items:center;text-align:center;font-size:12px}
+    .matrix b {position:sticky;left:0;background:white;padding:7px 0}
+    .matrix .heat {padding:10px 1px;font-size:12px}
+    .lanes {display:grid;gap:5px;align-items:center;overflow:auto;padding:3px;text-align:center}
+    .lanes button {padding:6px 10px;background:#f7fafc;border-color:#e0e8f0}
+    .lanes button.active,.lanes button:hover {border-color:var(--tx);background:#edf6fe}
+    .lanes span {display:grid;grid-template-columns:minmax(0,1fr) 117px;text-align:right;align-items:center;font-size:13px;font-weight:600;white-space:nowrap}
+    .lanes em {min-width:0;margin-right:6px}
+    .lanes i {display:block;height:7px;border-radius:2px;background:currentColor}
+    .lanes label {position:sticky;left:0;background:white;font-size:14px;font-weight:bold;text-align:left;padding:15px 0}
+    #inspect {display:block;margin-top:12px;min-height:22px;overflow-wrap:anywhere}
+    #explore table {font-size:14px}
+    #explore td b {padding:4px 6px;border-radius:5px}
+    .up {background:#e1f4ef;color:#006653}
+    .down {background:#fff1de;color:#8b480d}
+    @media (max-width:720px){
+      .source {grid-template-columns:1fr;gap:10px}
+      #legend {margin-left:0}
+      .groups {gap:8px 14px}
+      #modes button {font-size:14px;padding:6px 9px}
+    }
+    footer {
+      padding-bottom: 26px;
+    }
+    @media (max-width: 720px) {
+      .push {
+        margin-left: 0;
+      }
+      h1 {
+        font-size: 21px;
+      }
+      td,
+      th {
+        padding: 8px;
+      }
+      section > .row {
+        gap: 8px;
+      }
+    }
+  </style>
+  <header>
+    <div><strong>ubperf</strong><span>互连流量</span><span class="push">离线报告 · A5</span></div>
+  </header>
+  <main>
+    <div class="row">
+      <h1 id="title"></h1>
+      <div class="push" id="time"></div>
+    </div>
+    <div class="warn" id="alert" role="status"></div>
+    <nav id="modes">
+      <button data-mode="map">拓扑热力图</button>
+      <button data-mode="lanes">多源时间轴</button>
+      <button data-mode="matrix">NPU 端口矩阵</button>
+      <button data-mode="compare">实验对比</button>
+      <select id="window" class="push" aria-label="当前窗口"></select>
+    </nav>
+    <section id="explore">
+      <div class="row">
+        <select id="metric" aria-label="方向"><option value="peak">双向取峰值</option><option value="tx">TX</option><option value="rx">RX</option></select>
+        <select id="pciEvent" aria-label="PCIe 事件"></select>
+        <select id="linkEvent" aria-label="SLLC 事件"></select>
+        <select id="reference" aria-label="对比窗口"></select>
+        <select id="scale" aria-label="色阶"><option value="sqrt">平方根色阶</option><option value="log">对数色阶</option></select>
+        <select id="units" aria-label="矩阵数值"><option value="rate">实际速率</option><option value="pct">相对峰值</option></select>
+        <select id="compareSort" aria-label="对比排序"><option value="change">变化幅度优先</option><option value="delta">分源按速率差</option><option value="port">按测点名称</option></select>
+        <small id="legend"></small>
+      </div>
+      <div id="visual"></div><small id="inspect" aria-live="polite"></small>
+    </section>
+    <details id="detailTrend"><summary>单端点趋势</summary>
+    <section id="history">
+      <div class="row">
+        <h2>窗口趋势</h2>
+        <select id="scope" aria-label="趋势端点"></select
+        ><small>UB 业务字节 / PMU 原始增量 · 点击切换窗口</small><span class="push tx">■ TX 发送</span
+        ><span class="rx">■ RX 接收</span>
+      </div>
+      <div id="timeline"></div>
+    </section>
+    </details>
+    <p id="payload" hidden></p>
+    <nav>
+      <button data-view="traffic">业务流量</button><button data-view="packets">包长与控制</button
+      ><button data-view="protocol">协议与错误</button>
+      <input id="filter" class="push" placeholder="筛选端口，例如 1:1:7" aria-label="端口筛选" />
+      <select id="sort" aria-label="排序">
+        <option value="peak">峰值方向优先</option>
+        <option value="tx">TX 优先</option>
+        <option value="rx">RX 优先</option>
+        <option value="name">按端口编号</option>
+      </select>
+    </nav>
+    <div id="panels"></div>
+    <footer>
+      TX 和 RX 从各自端口观察，Host 与 NPU
+      可能记录同一笔传输，请勿跨端相加。业务字节包含封装和填充。速率按每个端口的实际读取间隔计算，使用十进制单位。<br />
+      “—”
+      表示计数器不可用或分母为零。包长为业务字节除以业务包数。控制占比为控制字节除以业务与控制字节之和。协议列按
+      TX / RX 展示，不与业务包数相加。<span id="note"></span>
+    </footer>
+  </main>
+  <script id="trace" type="application/json">
+    {"windows": [{"duration": 1.00027099, "span_ms": 9473.17511, "rows": [{"port": "host:0:1:0", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.430979615, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": 0, "tx_mean_packet_B": null, "tx_control_bytes": 0, "tx_control_packets": 0, "tx_control_pct": null, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.430979615, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": 0, "rx_mean_packet_B": null, "rx_control_bytes": 0, "rx_control_packets": 0, "rx_control_pct": null, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:0:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.462282135, "tx_business_bytes": 25926600, "tx_Bps": 2478101.7817581533, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 7133, "tx_ntph": 0, "rx_seconds": 10.462282135, "rx_business_bytes": 1083240, "rx_Bps": 103537.63987841453, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 7133, "rx_ntph": 0}, {"port": "host:0:1:1", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.43040489, "tx_business_bytes": 1086680, "tx_Bps": 104183.87507102804, "tx_packets": 7128, "tx_mean_packet_B": 152.45230078563412, "tx_control_bytes": 2175280, "tx_control_packets": 54382, "tx_control_pct": 66.68628677236998, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.43040489, "rx_business_bytes": 25912060, "rx_Bps": 2484281.317290263, "rx_packets": 7128, "rx_mean_packet_B": 3635.249719416386, "rx_control_bytes": 878200, "rx_control_packets": 21955, "rx_control_pct": 3.278057025202443, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:0:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.416927595, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.416927595, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:0:1:2", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.4316093, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": 0, "tx_mean_packet_B": null, "tx_control_bytes": 0, "tx_control_packets": 0, "tx_control_pct": null, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.4316093, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": 0, "rx_mean_packet_B": null, "rx_control_bytes": 0, "rx_control_packets": 0, "rx_control_pct": null, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:0:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.386739895, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.386739895, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:0:1:3", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.430229275, "tx_business_bytes": 1083980, "tx_Bps": 103926.76626947877, "tx_packets": 7118, "tx_mean_packet_B": 152.28715931441417, "tx_control_bytes": 2175000, "tx_control_packets": 54375, "tx_control_pct": 66.7386728362862, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.430229275, "rx_business_bytes": 25890560, "rx_Bps": 2482261.829282751, "rx_packets": 7118, "rx_mean_packet_B": 3637.336330429896, "rx_control_bytes": 872720, "rx_control_packets": 21818, "rx_control_pct": 3.260885810707806, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:0:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.515709615, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.515709615, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:0:1:4", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.430012775, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": 0, "tx_mean_packet_B": null, "tx_control_bytes": 0, "tx_control_packets": 0, "tx_control_pct": null, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.430012775, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": 0, "rx_mean_packet_B": null, "rx_control_bytes": 0, "rx_control_packets": 0, "rx_control_pct": null, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:0:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.48151599, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.48151599, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:0:1:5", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.429553005, "tx_business_bytes": 1077220, "tx_Bps": 103285.34688721302, "tx_packets": 7056, "tx_mean_packet_B": 152.6672335600907, "tx_control_bytes": 2155440, "tx_control_packets": 53886, "tx_control_pct": 66.67697809234501, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.429553005, "rx_business_bytes": 25649400, "rx_Bps": 2459300.028266168, "rx_packets": 7056, "rx_mean_packet_B": 3635.1190476190477, "rx_control_bytes": 873360, "rx_control_packets": 21834, "rx_control_pct": 3.2928699728082598, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:0:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.46387094, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.46387094, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:0:1:6", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.52516533, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": 0, "tx_mean_packet_B": null, "tx_control_bytes": 0, "tx_control_packets": 0, "tx_control_pct": null, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.52516533, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": 0, "rx_mean_packet_B": null, "rx_control_bytes": 0, "rx_control_packets": 0, "rx_control_pct": null, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:0:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.541733945, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.541733945, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:0:1:7", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.49338094, "tx_business_bytes": 1081880, "tx_Bps": 103101.18408795707, "tx_packets": 7110, "tx_mean_packet_B": 152.1631504922644, "tx_control_bytes": 2175920, "tx_control_packets": 54398, "tx_control_pct": 66.7910860089631, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.49338094, "rx_business_bytes": 25873360, "rx_Bps": 2465683.858037846, "rx_packets": 7110, "rx_mean_packet_B": 3639.0098452883262, "rx_control_bytes": 875840, "rx_control_packets": 21896, "rx_control_pct": 3.274266146277272, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:0:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.500022145, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.500022145, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:0:1:8", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.461181135, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": 0, "tx_mean_packet_B": null, "tx_control_bytes": 0, "tx_control_packets": 0, "tx_control_pct": null, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.461181135, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": 0, "rx_mean_packet_B": null, "rx_control_bytes": 0, "rx_control_packets": 0, "rx_control_pct": null, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:0:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.447649655, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.447649655, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:1:1:0", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.488765125, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": 0, "tx_mean_packet_B": null, "tx_control_bytes": 0, "tx_control_packets": 0, "tx_control_pct": null, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.488765125, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": 0, "rx_mean_packet_B": null, "rx_control_bytes": 0, "rx_control_packets": 0, "rx_control_pct": null, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:1:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.53702428, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.53702428, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:1:1:1", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.458310195, "tx_business_bytes": 63468620, "tx_Bps": 6068726.095956079, "tx_packets": 27578, "tx_mean_packet_B": 2301.4221480890565, "tx_control_bytes": 5694760, "tx_control_packets": 142369, "tx_control_pct": 8.23377920512271, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.458310195, "rx_business_bytes": 40081240, "rx_Bps": 3832477.6424361933, "rx_packets": 27578, "rx_mean_packet_B": 1453.3773297556022, "rx_control_bytes": 6428520, "rx_control_packets": 160713, "rx_control_pct": 13.821873086423151, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:1:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.467179145, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.467179145, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:1:1:2", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.449610495, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": 0, "tx_mean_packet_B": null, "tx_control_bytes": 0, "tx_control_packets": 0, "tx_control_pct": null, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.449610495, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": 0, "rx_mean_packet_B": null, "rx_control_bytes": 0, "rx_control_packets": 0, "rx_control_pct": null, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:1:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.494846745, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.494846745, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:1:1:3", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.54858909, "tx_business_bytes": 1082460, "tx_Bps": 102616.56708442322, "tx_packets": 7114, "tx_mean_packet_B": 152.15912285633962, "tx_control_bytes": 2173160, "tx_control_packets": 54329, "tx_control_pct": 66.75103359728715, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.54858909, "rx_business_bytes": 25877860, "rx_Bps": 2453205.805933995, "rx_packets": 7114, "rx_mean_packet_B": 3637.5962890075907, "rx_control_bytes": 879640, "rx_control_packets": 21991, "rx_control_pct": 3.287452116229095, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:1:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.567293505, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.567293505, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:1:1:4", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.51640167, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": 0, "tx_mean_packet_B": null, "tx_control_bytes": 0, "tx_control_packets": 0, "tx_control_pct": null, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.51640167, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": 0, "rx_mean_packet_B": null, "rx_control_bytes": 0, "rx_control_packets": 0, "rx_control_pct": null, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:1:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.52980309, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.52980309, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:1:1:5", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.43392821, "tx_business_bytes": 1077860, "tx_Bps": 103303.37513410974, "tx_packets": 7109, "tx_mean_packet_B": 151.6190744127163, "tx_control_bytes": 2174720, "tx_control_packets": 54368, "tx_control_pct": 66.8613838860228, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.43392821, "rx_business_bytes": 25877020, "rx_Bps": 2480084.1523137144, "rx_packets": 7109, "rx_mean_packet_B": 3640.0365733577155, "rx_control_bytes": 871840, "rx_control_packets": 21796, "rx_control_pct": 3.25935385657557, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:1:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.43412615, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.43412615, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:1:1:6", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.535003285, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": 0, "tx_mean_packet_B": null, "tx_control_bytes": 0, "tx_control_packets": 0, "tx_control_pct": null, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.535003285, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": 0, "rx_mean_packet_B": null, "rx_control_bytes": 0, "rx_control_packets": 0, "rx_control_pct": null, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:1:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.533497315, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.533497315, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:1:1:7", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.536783135, "tx_business_bytes": 1081200, "tx_Bps": 102611.9628872859, "tx_packets": 7128, "tx_mean_packet_B": 151.68350168350167, "tx_control_bytes": 2177200, "tx_control_packets": 54430, "tx_control_pct": 66.81807021851215, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.536783135, "rx_business_bytes": 25911720, "rx_Bps": 2459168.008680858, "rx_packets": 7128, "rx_mean_packet_B": 3635.2020202020203, "rx_control_bytes": 877840, "rx_control_packets": 21946, "rx_control_pct": 3.2767988723965606, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:1:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.54152682, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.54152682, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "host:1:1:8", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.536625625, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": 0, "tx_mean_packet_B": null, "tx_control_bytes": 0, "tx_control_packets": 0, "tx_control_pct": null, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 10.536625625, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": 0, "rx_mean_packet_B": null, "rx_control_bytes": 0, "rx_control_packets": 0, "rx_control_pct": null, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:1:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.53856372, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.53856372, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:0:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.60548261, "tx_business_bytes": 26137020, "tx_Bps": 2464481.906307138, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 7189, "tx_ntph": 0, "rx_seconds": 10.60548261, "rx_business_bytes": 1099580, "rx_Bps": 103680.33595785605, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 7189, "rx_ntph": 0}, {"port": "npu:1:0:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.570849525, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.570849525, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:0:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.44240881, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.44240881, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:0:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.523261725, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.523261725, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:0:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.56173439, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.56173439, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:0:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.54094247, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.54094247, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:0:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.628632735, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.628632735, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:0:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.62147841, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.62147841, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:0:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.46594711, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.46594711, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:1:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.50903573, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.50903573, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:1:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.539041985, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.539041985, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:1:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.55193614, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.55193614, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:1:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.6139297, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.6139297, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:1:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.648805555, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.648805555, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:1:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.48629213, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.48629213, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:1:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.50113544, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.50113544, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:1:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.533186565, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.533186565, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:1:1:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.525519485, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.525519485, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:0:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.590663805, "tx_business_bytes": 25868740, "tx_Bps": 2442598.5449360604, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 7108, "tx_ntph": 0, "rx_seconds": 10.590663805, "rx_business_bytes": 1075280, "rx_Bps": 101530.93515180278, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 7108, "rx_ntph": 0}, {"port": "npu:2:0:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.64264504, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.64264504, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:0:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.501446525, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.501446525, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:0:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.500199215, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.500199215, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:0:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.531728175, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.531728175, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:0:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.525524635, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.525524635, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:0:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.585124485, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.585124485, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:0:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.62623712, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.62623712, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:0:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.515649655, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.515649655, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:1:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.50416151, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.50416151, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:1:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.532924935, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.532924935, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:1:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.5137249, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.5137249, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:1:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.568255955, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.568255955, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:1:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.60669879, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.60669879, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:1:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.523780665, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.523780665, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:1:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.50160166, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.50160166, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:1:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.530289545, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.530289545, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:2:1:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.49862736, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.49862736, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:0:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.54362264, "tx_business_bytes": 50163660, "tx_Bps": 4757725.282171138, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 38577, "tx_ntph": 0, "rx_seconds": 10.54362264, "rx_business_bytes": 98231060, "rx_Bps": 9316632.75080945, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 38577, "rx_ntph": 0}, {"port": "npu:3:0:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.59236066, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.59236066, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:0:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.50975589, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.50975589, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:0:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.47328922, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.47328922, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:0:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.515153175, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.515153175, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:0:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.49642366, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.49642366, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:0:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.514014775, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.514014775, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:0:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.565098395, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.565098395, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:0:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.49373359, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.49373359, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:1:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.443890455, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.443890455, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:1:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.491066585, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.491066585, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:1:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.49007353, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.49007353, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:1:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.48197279, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.48197279, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:1:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.522474265, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.522474265, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:1:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.491943915, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.491943915, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:1:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.411462955, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.411462955, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:1:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.44449048, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.44449048, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:3:1:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.46302219, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.46302219, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:0:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.46873345, "tx_business_bytes": 25791740, "tx_Bps": 2463692.491855354, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 7057, "tx_ntph": 0, "rx_seconds": 10.46873345, "rx_business_bytes": 1042540, "rx_Bps": 99586.06788293, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 7057, "rx_ntph": 0}, {"port": "npu:4:0:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.488601535, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.488601535, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:0:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.490262485, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.490262485, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:0:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.38896914, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.38896914, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:0:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.391103575, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.391103575, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:0:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.430077455, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.430077455, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:0:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.466215685, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.466215685, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:0:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.47011143, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.47011143, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:0:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.495079425, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.495079425, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:1:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.398332205, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.398332205, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:1:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.36818244, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.36818244, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:1:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.39583325, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.39583325, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:1:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.462912495, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.462912495, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:1:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.472870815, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.472870815, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:1:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.51007131, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.51007131, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:1:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.41481717, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.41481717, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:1:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.358333365, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.358333365, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:4:1:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.371829355, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.371829355, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:0:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.45567295, "tx_business_bytes": 25568500, "tx_Bps": 2445418.876649159, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 7007, "tx_ntph": 0, "rx_seconds": 10.45567295, "rx_business_bytes": 1044460, "rx_Bps": 99894.09624753038, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 7007, "rx_ntph": 0}, {"port": "npu:5:0:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.473714575, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.473714575, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:0:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.526714135, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.526714135, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:0:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.43607444, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.43607444, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:0:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.368297435, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.368297435, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:0:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.358056575, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.358056575, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:0:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.43218754, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.43218754, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:0:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.463057215, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.463057215, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:0:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.531398255, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.531398255, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:1:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.45290316, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.45290316, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:1:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.388579565, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.388579565, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:1:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.36087466, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.36087466, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:1:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.40093192, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.40093192, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:1:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.434097705, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.434097705, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:1:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.520254065, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.520254065, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:1:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.46150693, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.46150693, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:1:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.41065218, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.41065218, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:5:1:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.37770521, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.37770521, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:0:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.39120759, "tx_business_bytes": 25568300, "tx_Bps": 2460570.610157544, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 7005, "tx_ntph": 0, "rx_seconds": 10.39120759, "rx_business_bytes": 1044040, "rx_Bps": 100473.40416957255, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 7005, "rx_ntph": 0}, {"port": "npu:6:0:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.40787995, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.40787995, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:0:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.500225685, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.500225685, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:0:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.4702234, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.4702234, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:0:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.427740925, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.427740925, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:0:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.39961748, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.39961748, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:0:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.392283515, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.392283515, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:0:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.397208205, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.397208205, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:0:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.48561761, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.48561761, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:1:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.47759241, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.47759241, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:1:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.430861025, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.430861025, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:1:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.41515941, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.41515941, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:1:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.392561825, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.392561825, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:1:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.4034441, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.4034441, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:1:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.47480402, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.47480402, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:1:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.486109535, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.486109535, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:1:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.42657926, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.42657926, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:6:1:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.46227377, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.46227377, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:0:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.42908925, "tx_business_bytes": 25844680, "tx_Bps": 2478133.9367672973, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 7088, "tx_ntph": 0, "rx_seconds": 10.42908925, "rx_business_bytes": 1061900, "rx_Bps": 101820.97156757959, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 7088, "rx_ntph": 0}, {"port": "npu:7:0:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.41341669, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.41341669, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:0:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.459018015, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.459018015, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:0:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.49142305, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.49142305, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:0:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.42459617, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.42459617, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:0:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.47652501, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.47652501, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:0:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.49707699, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.49707699, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:0:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.43712271, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.43712271, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:0:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.451724015, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.451724015, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:1:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.484859625, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.484859625, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:1:1", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.432182275, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.432182275, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:1:2", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.47110308, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.47110308, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:1:3", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.50641759, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.50641759, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:1:4", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.478407555, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.478407555, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:1:5", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.46470696, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.46470696, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:1:6", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.48059242, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.48059242, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:1:7", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.44480764, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.44480764, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "npu:7:1:8", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 10.477938075, "tx_business_bytes": 0, "tx_Bps": 0.0, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 0, "tx_ntph": 0, "rx_seconds": 10.477938075, "rx_business_bytes": 0, "rx_Bps": 0.0, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 0, "rx_ntph": 0}, {"port": "hisi_sccl0_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl0_sllc1", "side": "sllc", "tx_data": 4557736, "tx_data_per_s": 4517507.50531502, "rx_data": 1538477, "rx_data_per_s": 1524900.7325332202, "tx_req": 897609, "tx_req_per_s": 889851.726472989, "rx_req": 5731914, "rx_req_per_s": 5682384.968839205}, {"port": "hisi_sccl0_sllc2", "side": "sllc", "tx_data": 101510, "tx_data_per_s": 100632.65233449909, "rx_data": 184782, "rx_data_per_s": 183184.6118660667, "tx_req": 146956, "tx_req_per_s": 145685.25598412083, "rx_req": 5878, "rx_req_per_s": 5827.158334886036}, {"port": "hisi_sccl10_sllc0", "side": "sllc", "tx_data": 5789072, "tx_data_per_s": 5738982.220568699, "rx_data": 1356991, "rx_data_per_s": 1345248.6874246162, "tx_req": 731517, "tx_req_per_s": 725377.8875628527, "rx_req": 5813253, "rx_req_per_s": 5764524.265830836}, {"port": "hisi_sccl10_sllc1", "side": "sllc", "tx_data": 38325, "tx_data_per_s": 38013.735173378634, "rx_data": 39383, "rx_data_per_s": 39063.341551020676, "tx_req": 31056, "tx_req_per_s": 30812.15078991953, "rx_req": 199914, "rx_req_per_s": 198397.55030819483}, {"port": "hisi_sccl1_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl1_sllc1", "side": "sllc", "tx_data": 234764, "tx_data_per_s": 232983.91204822584, "rx_data": 181376, "rx_data_per_s": 180000.75463442696, "tx_req": 15772, "tx_req_per_s": 15652.321411349536, "rx_req": 150601, "rx_req_per_s": 149458.2333800819}, {"port": "hisi_sccl1_sllc2", "side": "sllc", "tx_data": 163517, "tx_data_per_s": 162275.32761222916, "rx_data": 114589, "rx_data_per_s": 113718.23558926354, "tx_req": 43098, "tx_req_per_s": 42770.25877792873, "rx_req": 372518, "rx_req_per_s": 369683.08159198106}, {"port": "hisi_sccl2_sllc0", "side": "sllc", "tx_data": 184776, "tx_data_per_s": 183370.27066913148, "rx_data": 101395, "rx_data_per_s": 100623.62732283334, "tx_req": 5878, "tx_req_per_s": 5833.2797441693, "rx_req": 146799, "rx_req_per_s": 145682.1048341522}, {"port": "hisi_sccl2_sllc1", "side": "sllc", "tx_data": 1537074, "tx_data_per_s": 1525379.358815972, "rx_data": 4553513, "rx_data_per_s": 4518862.856689816, "tx_req": 5727342, "tx_req_per_s": 5683756.962298161, "rx_req": 897247, "rx_req_per_s": 890419.0088188644}, {"port": "hisi_sccl8_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl8_sllc1", "side": "sllc", "tx_data": 39377, "tx_data_per_s": 39078.90804339042, "rx_data": 38295, "rx_data_per_s": 38015.06957264004, "tx_req": 200795, "tx_req_per_s": 199328.23322937003, "rx_req": 31032, "rx_req_per_s": 30813.536953167953}, {"port": "hisi_sccl8_sllc2", "side": "sllc", "tx_data": 1353843, "tx_data_per_s": 1343966.8461910964, "rx_data": 5781981, "rx_data_per_s": 5741246.853573893, "tx_req": 5804416, "tx_req_per_s": 5763549.094064607, "rx_req": 729859, "rx_req_per_s": 724906.4104078372}, {"port": "hisi_sccl9_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl9_sllc1", "side": "sllc", "tx_data": 234399, "tx_data_per_s": 232888.08035666603, "rx_data": 206722, "rx_data_per_s": 205389.61497480082, "tx_req": 18270, "tx_req_per_s": 18152.258461374233, "rx_req": 186932, "rx_req_per_s": 185727.59923630042}, {"port": "hisi_sccl9_sllc2", "side": "sllc", "tx_data": 94976, "tx_data_per_s": 94364.76638048537, "rx_data": 108936, "rx_data_per_s": 108235.05033174258, "tx_req": 44120, "tx_req_per_s": 43836.149969907354, "rx_req": 195042, "rx_req_per_s": 193787.254656316}, {"port": "hisi_pcie6_core2@0000:a4:00.0", "side": "pcie", "rx_mwr_flux": 0, "rx_mwr_flux_per_s": 0.0, "tx_cpl_flux": 0, "tx_cpl_flux_per_s": 0.0}, {"port": "hisi_pcie6_core2@0000:a3:00.0", "side": "pcie", "rx_mwr_flux": 0, "rx_mwr_flux_per_s": 0.0, "tx_cpl_flux": 0, "tx_cpl_flux_per_s": 0.0}, {"port": "hisi_pcie6_core2@0000:a6:00.0", "side": "pcie", "rx_mwr_flux": 0, "rx_mwr_flux_per_s": 0.0, "tx_cpl_flux": 0, "tx_cpl_flux_per_s": 0.0}, {"port": "hisi_pcie6_core2@0000:a5:00.0", "side": "pcie", "rx_mwr_flux": 40, "rx_mwr_flux_per_s": 39.753259864207436, "tx_cpl_flux": 22141, "tx_cpl_flux_per_s": 22004.45903104352}], "exit_code": null}], "references": []}
+  </script>
+  <script>
+    const {windows, references} = JSON.parse(document.getElementById("trace").textContent);
+    const el = (id) => document.getElementById(id);
+    const sides = [...new Set(windows[0].rows.map((r) => r.side))].sort();
+    const fmt = (x, d = 0) =>
+      x == null
+        ? "—"
+        : x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+    const volume = (x) => {
+      if (x == null) return "—";
+      const k = Math.min(4, Math.floor(Math.log10(Math.max(1, x)) / 3));
+      return fmt(x / 1000 ** k, k ? 2 : 0) + " " + ["B", "KB", "MB", "GB", "TB"][k];
+    };
+    const sum = (rows, key) => rows.reduce((s, r) => s + r[key], 0);
+    let selected = 0,
+      view = "traffic";
+    const isPMU = (s) => s === "pcie" || s === "sllc";
+    const events = (r) => Object.keys(r).filter((k) => /^(tx|rx)_/.test(k) && !k.endsWith("_per_s"));
+    const hasUB = sides.some((s) => !isPMU(s));
+    document.querySelectorAll("[data-view], footer").forEach((e) => e.hidden = !hasUB);
+    for (const side of sides) {
+      if (!isPMU(side)) {
+        el("scope").add(new Option(side.toUpperCase(), side));
+        continue;
+      }
+      for (const r of windows[0].rows.filter((r) => r.side === side)) {
+        const families = new Set(events(r).map((k) => k.slice(3)));
+        for (const family of families)
+          el("scope").add(new Option(r.port + " · " + family, r.port + "/" + family));
+      }
+    }
+    function timeline() {
+      el("detailTrend").hidden = windows.length === 1;
+      if (!el("detailTrend").open) return;
+      const [scope, family] = el("scope").value.split("/");
+      const label = (x) => family ? fmt(x) : volume(x);
+      const series = windows.map((w) => {
+        if (family) {
+          const row = w.rows.find((r) => r.port === scope);
+          return [row["tx_" + family], row["rx_" + family]];
+        }
+        const rows = w.rows.filter((r) => r.side === el("scope").value);
+        return [sum(rows, "tx_business_bytes"), sum(rows, "rx_business_bytes")];
+      });
+      const peak = series.reduce((m, [x, y]) => Math.max(m, x || 0, y || 0), 1);
+      el("timeline").innerHTML = series
+        .map(
+          ([x, y], i) =>
+            `<button data-window="${i}" title="TX ${label(x)} / RX ${label(y)}" class="${i === selected ? "active" : ""}">
+     <div><b style="height:${(40 * (x || 0)) / peak}px;background:var(--tx)"></b><b style="height:${(40 * (y || 0)) / peak}px;background:var(--rx)"></b></div>#${i + 1}</button>`,
+        )
+        .join("");
+    }
+    function monitorPanel(side, rows) {
+      const keys = [...new Set(rows.flatMap(events))];
+      const sort = el("sort").value;
+      const score = (r) => Math.max(0, ...keys.filter((k) => sort === "peak" || k.startsWith(sort))
+        .map((k) => r[k + "_per_s"] || 0));
+      rows.sort((a, b) => sort === "name" ? a.port.localeCompare(b.port) : score(b) - score(a));
+      const peak = keys.map((key) => Math.max(1, ...rows.map((r) => r[key + "_per_s"] || 0)));
+      function cell(row, key, index) {
+        const rate = row[key + "_per_s"];
+        if (rate == null) return "<td>—</td>";
+        const net = row["net_" + key + "_per_s"];
+        return `<td class="${key.slice(0, 2)}"><b>${fmt(row[key])}</b>
+          <div><span class="track"><i style="width:${100 * rate / peak[index]}%"></i></span>${fmt(rate,1)}/s</div>
+          ${net == null ? "" : "<small>扣基线 " + fmt(net,1) + "/s</small>"}</td>`;
+      }
+      return `<section><div class="row"><h2>${side === "pcie" ? "PCIe" : "SLLC"}</h2>
+        <small>原始增量与每秒速率 · 每列独立缩放 · 不折算字节</small></div>
+        <div class="table"><table><thead><tr><th>PMU${side === "pcie" ? " @ BDF" : ""}</th>
+        ${keys.map(k => "<th>"+k+"</th>").join("")}</tr></thead><tbody>
+        ${rows.map(r => "<tr><td><code>"+r.port+"</code></td>"+keys.map((k,i)=>cell(r,k,i)).join("")+"</tr>").join("")}
+        </tbody></table></div></section>`;
+    }
+    function panel(side, rows) {
+      if (isPMU(side)) return monitorPanel(side, rows);
+      const score = (r) =>
+        el("sort").value === "peak" ? Math.max(r.tx_Bps, r.rx_Bps) : r[el("sort").value + "_Bps"];
+      rows.sort((a, b) =>
+        el("sort").value === "name"
+          ? a.port.localeCompare(b.port, "en", { numeric: true })
+          : score(b) - score(a),
+      );
+      const peak = rows.reduce((m, r) => Math.max(m, r.tx_Bps, r.rx_Bps), 1);
+      const bar = (x, c) =>
+        `<td class="rate ${c}"><span class="track"><i style="width:${(100 * x) / peak}%"></i></span>${volume(x)}/s</td>`;
+      const cell = (x) => `<td>${x}</td>`;
+      const pair = (r, k, d = 0) => cell(fmt(r["tx_" + k], d) + " / " + fmt(r["rx_" + k], d));
+      const net = "tx_net_Bps" in rows[0];
+      const headings = {
+        traffic: ["TX 速率", "RX 速率", "TX 业务量", "RX 业务量", "间隔 (s)"],
+        packets: ["业务包数", "平均包长 (B)", "控制包数", "控制占比 (%)"],
+        protocol: ["UB Memory", "UMOC CTPH", "UMOC NTPH", "重试请求", "重试 ACK", "CRC"],
+      };
+      if (net) headings.traffic.push("扣基线 TX / RX (B/s)");
+      function cells(r) {
+        if (view === "traffic")
+          return (
+            bar(r.tx_Bps, "tx") +
+            bar(r.rx_Bps, "rx") +
+            cell(volume(r.tx_business_bytes)) +
+            cell(volume(r.rx_business_bytes)) +
+            cell(fmt(r.tx_seconds, 3)) +
+            (net ? pair(r, "net_Bps") : "")
+          );
+        if (view === "packets")
+          return (
+            pair(r, "packets") +
+            pair(r, "mean_packet_B", 1) +
+            pair(r, "control_packets") +
+            pair(r, "control_pct", 2)
+          );
+        return (
+          pair(r, "mem") +
+          pair(r, "ctph") +
+          pair(r, "ntph") +
+          cell(fmt(r.retry_req_sum)) +
+          cell(fmt(r.retry_ack_sum)) +
+          cell(fmt(r.crc_error_sum))
+        );
+      }
+      return `<section><div class="row"><h2>${side.toUpperCase()}</h2>
+    <small>${rows.length} 个端口 · ${side === "host" ? "芯片 / Die / 端口" : "设备 / UB / 端口"}</small>
+    <b class="tx push">TX ${volume(sum(rows, "tx_business_bytes"))}</b>
+    <b class="rx">RX ${volume(sum(rows, "rx_business_bytes"))}</b></div>
+    <div class="table"><table><thead><tr><th>端口</th>${headings[view].map((h) => "<th>" + h + "</th>").join("")}</tr></thead>
+    <tbody>${rows.map((r) => "<tr><td><code>" + r.port + "</code></td>" + cells(r) + "</tr>").join("")}</tbody></table></div></section>`;
+    }
+    // All views share the active window and the same raw rate definitions.
+const order = ["pcie", "sllc", "host", "npu"].filter((side) => sides.includes(side));
+const names = { pcie: "PCIe", sllc: "SLLC", host: "Host UB", npu: "NPU UB" };
+const baselines = [];
+let mode = "map";
+windows.forEach((w, i) => el("window").add(new Option("窗口 " + (i + 1), i)));
+for (const source of [...references, { name: "本次", windows }]) {
+  source.windows.forEach((w, i) => {
+    el("reference").add(new Option(source.name + " · #" + (i + 1), baselines.length));
+    baselines.push(w);
+  });
+}
+if (!references.length && windows.length > 1) el("reference").selectedIndex = 1;
+for (const [side, id] of [
+  ["pcie", "pciEvent"],
+  ["sllc", "linkEvent"],
+]) {
+  const keys = windows[0].rows.filter((r) => r.side === side).flatMap(events);
+  for (const key of new Set(keys.map((k) => k.slice(3))))
+    el(id).add(new Option(names[side] + " · " + key, key));
+  el(id).hidden = !keys.length;
+}
+const rate = (row, d) => {
+  if (!row) return null;
+  const key = isPMU(row.side)
+    ? el(row.side === "pcie" ? "pciEvent" : "linkEvent").value + "_per_s"
+    : "Bps";
+  return row[d + "_" + key] ?? null;
+};
+function value(row) {
+  const d = el("metric").value;
+  if (d !== "peak") return rate(row, d);
+  const rates = ["tx", "rx"].map((dir) => rate(row, dir)).filter((x) => x != null);
+  return rates.length ? Math.max(...rates) : null;
+}
+function unit(side, n) {
+  if (n == null) return "—";
+  return (isPMU(side) ? fmt(n, 1) : volume(n)) + "/s";
+}
+function describe(row) {
+  return (
+    row.port +
+    "   TX " +
+    unit(row.side, rate(row, "tx")) +
+    "   RX " +
+    unit(row.side, rate(row, "rx"))
+  );
+}
+const natural = (a, b) => a.localeCompare(b, "en", { numeric: true });
+function group(rows, key) {
+  const groups = new Map();
+  for (const row of rows) {
+    const k = key(row);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(row);
+  }
+  return [...groups].sort(([a], [b]) => natural(a, b));
+}
+// A single color scale per source. Zero, low activity and missing data stay distinct.
+function intensity(x, peak) {
+  if (!peak || !x) return 0;
+  const fraction = x / peak;
+  return el("scale").value === "log"
+    ? Math.log1p(999 * fraction) / Math.log(1000)
+    : Math.sqrt(fraction);
+}
+function tile(row, peak, text) {
+  const x = value(row);
+  if (x == null) return '<button class="heat" disabled title="未采集">—</button>';
+  const strength = intensity(x, peak);
+  const hue = el("metric").value === "rx" ? 168 : 209;
+  const style =
+    x === 0
+      ? "background:#f1f4f7;color:#637487"
+      : "background:hsl(" +
+        hue +
+        ",72%," +
+        (91 - 60 * strength) +
+        "%);color:" +
+        (strength > 0.68 ? "white" : "#092236");
+  return (
+    '<button class="heat" style="' +
+    style +
+    '" data-port="' +
+    row.port +
+    '" title="' +
+    describe(row) +
+    '">' +
+    text +
+    "</button>"
+  );
+}
+function groupLabel(row) {
+  const [side, chip, die] = row.port.split(":");
+  if (side === "host") return "Chip " + chip + " · Die " + die;
+  if (side === "npu") return "NPU " + chip;
+  if (row.side === "pcie") return row.port.split("@")[0].replace("hisi_", "");
+  return row.port.split("_")[1].toUpperCase();
+}
+function shortName(row) {
+  if (row.side === "pcie") return row.port.split("@0000:")[1];
+  if (row.side === "sllc") return "L" + row.port.split("_sllc")[1];
+  const [, , die, port] = row.port.split(":");
+  return (row.side === "npu" ? "U" + die + " · " : "") + "P" + port;
+}
+function hottest(points) {
+  return points.reduce(
+    (best, r) => (value(r) != null && (!best || value(r) > value(best)) ? r : best),
+    null,
+  );
+}
+function fabric(rows) {
+  el("legend").textContent = "按数据源独立着色 · 浅 → 深表示低 → 高";
+  el("inspect").textContent =
+    "左侧为实测速率最高的测点。每张 NPU 显示各 UB 单元的峰值端口。点选色块筛选明细。";
+  return order
+    .map((side) => {
+      const points = rows.filter((r) => r.side === side).sort((a, b) => natural(a.port, b.port));
+      const best = hottest(points),
+        peak = value(best);
+      const clusters = group(points, groupLabel).map(([name, parts]) => {
+        const cells =
+          side === "npu"
+            ? group(parts, (r) => r.port.split(":")[2]).map(([, items]) => hottest(items))
+            : parts;
+        return (
+          '<div class="cluster"><small>' +
+          name +
+          '</small><div class="chips">' +
+          cells.map((r) => tile(r, peak, shortName(r))).join("") +
+          "</div></div>"
+        );
+      });
+      const dir = el("metric").value;
+      const direction =
+        dir === "peak" && best ? ["tx", "rx"].filter((d) => rate(best, d) === peak).join("/") : dir;
+      const detail = best
+        ? groupLabel(best) + " · " + shortName(best) + " · " + direction.toUpperCase()
+        : "无可用方向";
+      return (
+        '<article class="source"><div class="summary"><h2>' +
+        names[side] +
+        " <small>" +
+        points.length +
+        " 个测点</small></h2>" +
+        "<strong>" +
+        unit(side, peak) +
+        "</strong><small>" +
+        detail +
+        '</small></div><div class="groups">' +
+        clusters.join("") +
+        "</div></article>"
+      );
+    })
+    .join("");
+}
+function compactRate(n) {
+  if (!n) return "0";
+  if (n < 1) return "&lt;1";
+  const k = Math.min(4, Math.floor(Math.log10(n) / 3));
+  const scaled = n / 1000 ** k;
+  return fmt(scaled, scaled < 10 && k ? 1 : 0) + ["", "K", "M", "G", "T"][k];
+}
+function matrix(rows) {
+  const points = rows.filter((r) => r.side === "npu");
+  const peak = value(hottest(points));
+  const lookup = new Map(points.map((r) => [r.port, r]));
+  const devices = group(points, (r) => r.port.split(":")[1]).map(([id]) => id);
+  const absolute = el("units").value === "rate";
+  el("legend").textContent =
+    (absolute ? "单位 B/s · K / M / G 为十进制" : "百分比相对全卡峰值") +
+    " · 峰值 " +
+    unit("npu", peak);
+  el("inspect").textContent = "灰色 0 表示无流量，— 表示未采集。选择对数色阶可以分辨小流量。";
+  const grids = group(points, (r) => r.port.split(":")[2]).map(([die, ports]) => {
+    const cols = group(ports, (r) => r.port.split(":")[3]).map(([id]) => id);
+    const head = cols.map((id) => "<span>P" + id + "</span>").join("");
+    const lines = devices.map((id) => {
+      const cells = cols.map((col) => {
+        const r = lookup.get("npu:" + id + ":" + die + ":" + col);
+        const x = value(r),
+          pct = peak ? (100 * x) / peak : 0;
+        const label = absolute ? compactRate(x) : pct > 0 && pct < 1 ? "&lt;1%" : fmt(pct) + "%";
+        return tile(r, peak, label);
+      });
+      return "<b>NPU " + id + "</b>" + cells.join("");
+    });
+    return (
+      '<div class="matrixWrap"><div class="matrix" style="grid-template-columns:55px repeat(' +
+      cols.length +
+      ',minmax(38px,1fr))"><b>UB ' +
+      die +
+      "</b>" +
+      head +
+      lines.join("") +
+      "</div></div>"
+    );
+  });
+  return '<div class="matrices">' + grids.join("") + "</div>";
+}
+function directionPeak(rows, side, d) {
+  let best = { n: null, port: "" };
+  for (const row of rows) {
+    if (row.side !== side) continue;
+    const n = rate(row, d);
+    if (n != null && (best.n == null || n > best.n)) best = { n, port: row.port };
+  }
+  return best;
+}
+function lanes() {
+  el("legend").innerHTML = '<b class="tx">■ TX 发送</b>　<b class="rx">■ RX 接收</b>　行内共用峰值';
+  el("inspect").textContent = "每列为一个等宽采样窗口。TX 和 RX 分别取最高速率，悬停查看测点。";
+  const header = windows
+    .map((w, i) => "<small>#" + (i + 1) + " · " + fmt(w.duration, 3) + " s</small>")
+    .join("");
+  const lines = order.map((side) => {
+    const pairs = windows.map((w) => ["tx", "rx"].map((d) => directionPeak(w.rows, side, d)));
+    const peak = pairs.flat().reduce((m, v) => Math.max(m, v.n || 0), 0);
+    const cells = pairs.map((pair, i) => {
+      const title = pair
+        .map(({ n, port }, j) => (j ? "RX " : "TX ") + unit(side, n) + " " + port)
+        .join(" · ");
+      const bars = pair.map(({ n }, j) => {
+        const pct = peak ? (100 * n) / peak : 0;
+        return (
+          '<span class="' +
+          (j ? "rx" : "tx") +
+          '"><em><i style="width:' +
+          pct +
+          '%"></i></em>' +
+          unit(side, n) +
+          "</span>"
+        );
+      });
+      return (
+        '<button data-index="' +
+        i +
+        '" title="' +
+        title +
+        '" class="' +
+        (selected === i ? "active" : "") +
+        '">' +
+        bars.join("") +
+        "</button>"
+      );
+    });
+    return "<label>" + names[side] + "</label>" + cells.join("");
+  });
+  return (
+    '<div class="lanes" style="grid-template-columns:85px repeat(' +
+    windows.length +
+    ',minmax(202px,1fr))"><small>方向峰值</small>' +
+    header +
+    lines.join("") +
+    "</div>"
+  );
+}
+function compare(rows) {
+  const ref = baselines[el("reference").selectedIndex];
+  const index = new Map(ref.rows.map((r) => [r.port, r]));
+  const current = new Map(rows.map((r) => [r.port, r]));
+  const ports = [...new Set([...index.keys(), ...current.keys()])];
+  const comparisons = ports.map((port) => {
+    const left = index.get(port),
+      right = current.get(port);
+    const a = value(left),
+      b = value(right);
+    const side = (right || left).side;
+    const matched =
+      a != null &&
+      b != null &&
+      (el("metric").value !== "peak" ||
+        ["tx", "rx"].every((d) => (rate(left, d) == null) === (rate(right, d) == null)));
+    const delta = matched ? b - a : null;
+    return { port, side, a, b, delta, change: matched && a ? (100 * delta) / a : null };
+  });
+  const sort = el("compareSort").value;
+  const score = (r) => (r[sort] == null ? -1 : Math.abs(r[sort]));
+  comparisons.sort((x, y) =>
+    sort === "port"
+      ? natural(x.port, y.port)
+      : (sort === "delta" ? natural(x.side, y.side) : 0) ||
+        score(y) - score(x) ||
+        natural(x.port, y.port),
+  );
+  el("legend").textContent =
+    "A 参考 · B 当前 · " +
+    comparisons.filter((r) => r.delta != null).length +
+    " / " +
+    ports.length +
+    " 个测点可比";
+  el("inspect").textContent =
+    "A 窗口 " +
+    fmt(ref.duration, 4) +
+    " s，快照跨度 " +
+    fmt(ref.span_ms, 1) +
+    " ms。方向覆盖不一致或缺测时不计算变化。" +
+    (ref.exit_code ? "参考负载退出码 " + ref.exit_code : "");
+  const lines = comparisons.map(({ port, side, a, b, delta, change }) => {
+    const peak = Math.max(a, b, 1);
+    const cell = (x, c) =>
+      '<td class="rate ' +
+      c +
+      '"><span class="track"><i style="width:' +
+      (100 * x) / peak +
+      '%"></i></span>' +
+      unit(side, x) +
+      "</td>";
+    const sign = delta > 0 ? "+" : delta < 0 ? "−" : "";
+    const percent =
+      change != null ? sign + fmt(Math.abs(change), 1) + "%" : delta > 0 ? "从零增加" : "—";
+    const diff = delta == null ? "—" : sign + unit(side, Math.abs(delta));
+    return (
+      "<tr><td>" +
+      port +
+      "</td>" +
+      cell(a, "tx") +
+      cell(b, "rx") +
+      "<td>" +
+      diff +
+      '</td><td><b class="' +
+      (delta > 0 ? "up" : delta < 0 ? "down" : "") +
+      '">' +
+      percent +
+      "</b></td></tr>"
+    );
+  });
+  return (
+    '<div class="table"><table><thead><tr><th>测点</th><th>A · 参考</th><th>B · 当前</th><th>速率差 B − A</th><th>变化</th></tr></thead><tbody>' +
+    lines.join("") +
+    "</tbody></table></div>"
+  );
+}
+function renderViews() {
+  el("window").value = selected;
+  el("window").hidden = windows.length === 1;
+  el("reference").hidden = mode !== "compare";
+  el("scale").hidden = mode !== "map" && mode !== "matrix";
+  el("units").hidden = mode !== "matrix";
+  el("compareSort").hidden = mode !== "compare";
+  el("metric").hidden = mode === "lanes";
+  for (const id of ["pciEvent", "linkEvent"])
+    el(id).hidden = mode === "matrix" || !el(id).options.length;
+  for (const b of document.querySelectorAll("[data-mode]")) {
+    const v = b.dataset.mode;
+    b.hidden =
+      (v === "matrix" && !sides.includes("npu")) || (v === "compare" && baselines.length < 2);
+    b.classList.toggle("active", mode === v);
+  }
+  const frame = el("visual");
+  const key = [el("pciEvent").value, el("linkEvent").value].join("/");
+  // Window changes only move the highlight on the multi-window timeline.
+  if (mode === "lanes" && frame.dataset.series === key) {
+    frame
+      .querySelectorAll("[data-index]")
+      .forEach((cell) => cell.classList.toggle("active", Number(cell.dataset.index) === selected));
+  } else {
+    frame.dataset.series = mode === "lanes" ? key : "";
+    frame.innerHTML = { map: fabric, lanes, matrix, compare }[mode](windows[selected].rows);
+  }
+}
+function selectWindow(i) {
+  const previous = selected;
+  selected = Number(i);
+  if (baselines[el("reference").selectedIndex] === windows[selected] && previous !== selected)
+    el("reference").selectedIndex = baselines.indexOf(windows[previous]);
+  timeline();
+  draw();
+  if (mode === "lanes") {
+    const strip = el("visual").querySelector(".lanes");
+    const cell = strip.querySelector(".active");
+    strip.scrollLeft =
+      cell.getBoundingClientRect().left -
+      strip.getBoundingClientRect().left -
+      (strip.clientWidth - cell.offsetWidth) / 2;
+  }
+}
+el("window").onchange = (e) => selectWindow(e.target.value);
+el("modes").onclick = (e) => {
+  if (e.target.dataset.mode) {
+    mode = e.target.dataset.mode;
+    renderViews();
+  }
+};
+el("explore").onchange = renderViews;
+el("visual").onmouseover = (e) => {
+  const button = e.target.closest("button[title]");
+  if (button) el("inspect").textContent = button.title;
+};
+el("visual").onclick = (e) => {
+  const button = e.target.closest("button");
+  if (!button) return;
+  if (button.dataset.index != null) selectWindow(button.dataset.index);
+  if (button.dataset.port) {
+    el("filter").value = button.dataset.port;
+    detailsPanel();
+    el("inspect").textContent = button.title + " · 已筛选下方明细";
+  }
+};
+
+    function draw() {
+      renderViews();
+      const w = windows[selected];
+      el("title").textContent = "采样窗口 " + (selected + 1) + " / " + windows.length;
+      el("time").textContent =
+        "窗口 " + fmt(w.duration, 4) + " s　最大快照跨度 " + fmt(w.span_ms, 1) + " ms";
+      const annotated = w.rows.find((r) => r.payload_bytes);
+      el("payload").hidden = !annotated;
+      if (annotated)
+        el("payload").textContent =
+          annotated.port +
+          " / " +
+          annotated.payload_direction.toUpperCase() +
+          " · 已知有效数据 " +
+          volume(annotated.payload_bytes) +
+          " · 平均载荷 (B/包) " +
+          fmt(annotated.payload_B_per_packet, 2) +
+          " · 有效占比 (%) " +
+          fmt(annotated.payload_efficiency_pct, 2);
+      const warnings = [];
+      if (w.span_ms > w.duration * 250) warnings.push("快照跨度超过窗口的 25%，短任务的速率可能偏低。");
+      if (w.exit_code) warnings.push("被测程序退出码 " + w.exit_code + "。");
+      if (w.rows.some((r) => r.crc_error_sum || r.retry_req_sum))
+        warnings.push("检测到重试请求或 CRC 错误，详见协议与错误。");
+      el("alert").textContent = warnings.join(" ");
+      detailsPanel();
+    }
+    function detailsPanel() {
+      const w = windows[selected];
+      document
+        .querySelectorAll("[data-view]")
+        .forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+      const subset = w.rows.filter((r) => r.port.includes(el("filter").value.trim().toLowerCase()));
+      el("panels").innerHTML =
+        sides
+          .map((s) => {
+            const rows = subset.filter((r) => r.side === s);
+            return rows.length ? panel(s, rows) : "";
+          })
+          .join("") || "<p>没有匹配的端口。</p>";
+      el("note").textContent = "tx_net_Bps" in w.rows[0] ? " 扣基线值仅供参考，负值截为零。" : "";
+    }
+    el("timeline").onclick = (e) => {
+      const b = e.target.closest("button");
+      if (b) {
+        selectWindow(b.dataset.window);
+      }
+    };
+    el("detailTrend").ontoggle = timeline;
+    el("scope").onchange = timeline;
+    el("filter").oninput = el("sort").onchange = detailsPanel;
+    document.querySelectorAll("[data-view]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          view = b.dataset.view;
+          detailsPanel();
+        }),
+    );
+    timeline();
+    draw();
+  </script>
+</html>

@@ -1,0 +1,431 @@
+{
+  "schema": "ubperf/1",
+  "created": "2026-12-21T09:24:01.490618+00:00",
+  "flit_bytes": 20,
+  "windows": [
+    {
+      "before": {
+        "host:1:1:7": {
+          "dl": {
+            "begin": 534239495963810,
+            "end": 534239519159250,
+            "values": {
+              "port_id": 7,
+              "tx_busi_pkt_num": 129197743709,
+              "tx_busi_block_num": 142158178810,
+              "tx_busi_flit_num": 1322229818777,
+              "rx_busi_pkt_num": 129197743709,
+              "rx_busi_block_num": 139619240803,
+              "rx_busi_flit_num": 665469192232,
+              "tx_ctrl_pkt_num": 195863473919,
+              "tx_ctrl_pkt_flit_num": 391726947846,
+              "rx_ctrl_pkt_num": 170670242954,
+              "rx_ctrl_pkt_flit_num": 341340485916,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:1:1:5": {
+          "stat": {
+            "begin": 534239496791860,
+            "end": 534239890714330,
+            "values": {
+              "port_id": 5,
+              "ub_umoc_ctph_cnt_rx": 351721934,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 873412817,
+              "rx_busi_flit_num": 1208015839647,
+              "ub_umoc_ctph_cnt_tx": 351720944,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 1417268866,
+              "tx_busi_flit_num": 1245728266098,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:2:1:5": {
+          "stat": {
+            "begin": 534239497543280,
+            "end": 534239901025360,
+            "values": {
+              "port_id": 5,
+              "ub_umoc_ctph_cnt_rx": 351720944,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 873412817,
+              "rx_busi_flit_num": 1245728266098,
+              "ub_umoc_ctph_cnt_tx": 351721934,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 675352207,
+              "tx_busi_flit_num": 1208015839647,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:1:1:6": {
+          "stat": {
+            "begin": 534239498162910,
+            "end": 534239908202800,
+            "values": {
+              "port_id": 6,
+              "ub_umoc_ctph_cnt_rx": 356457022,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 2076757346,
+              "rx_busi_flit_num": 1216522186311,
+              "ub_umoc_ctph_cnt_tx": 356456044,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 2348671349,
+              "tx_busi_flit_num": 1251913267519,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:3:1:6": {
+          "stat": {
+            "begin": 534239498847100,
+            "end": 534239881622170,
+            "values": {
+              "port_id": 6,
+              "ub_umoc_ctph_cnt_rx": 356456044,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 2076757346,
+              "rx_busi_flit_num": 1251913267519,
+              "ub_umoc_ctph_cnt_tx": 356457022,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 894529602,
+              "tx_busi_flit_num": 1216522186311,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        }
+      },
+      "start": 534239909812420,
+      "stop": 534241373295300,
+      "after": {
+        "host:1:1:7": {
+          "dl": {
+            "begin": 534241373759150,
+            "end": 534241393572040,
+            "values": {
+              "port_id": 7,
+              "tx_busi_pkt_num": 129197744896,
+              "tx_busi_block_num": 142158180002,
+              "tx_busi_flit_num": 1322229824852,
+              "rx_busi_pkt_num": 129197744896,
+              "rx_busi_block_num": 139619248404,
+              "rx_busi_flit_num": 665469418509,
+              "tx_ctrl_pkt_num": 195863483240,
+              "tx_ctrl_pkt_flit_num": 391726966488,
+              "rx_ctrl_pkt_num": 170670246414,
+              "rx_ctrl_pkt_flit_num": 341340492836,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:1:1:5": {
+          "stat": {
+            "begin": 534241374924650,
+            "end": 534241888507430,
+            "values": {
+              "port_id": 5,
+              "ub_umoc_ctph_cnt_rx": 351721934,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 881801425,
+              "rx_busi_flit_num": 1208024228255,
+              "ub_umoc_ctph_cnt_tx": 351720944,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 1425657474,
+              "tx_busi_flit_num": 1245963147122,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:2:1:5": {
+          "stat": {
+            "begin": 534241375754260,
+            "end": 534241827753560,
+            "values": {
+              "port_id": 5,
+              "ub_umoc_ctph_cnt_rx": 351720944,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 881801425,
+              "rx_busi_flit_num": 1245963147122,
+              "ub_umoc_ctph_cnt_tx": 351721934,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 683740815,
+              "tx_busi_flit_num": 1208024228255,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:1:1:6": {
+          "stat": {
+            "begin": 534241376718870,
+            "end": 534241865514580,
+            "values": {
+              "port_id": 6,
+              "ub_umoc_ctph_cnt_rx": 356457022,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 2076757346,
+              "rx_busi_flit_num": 1216522186311,
+              "ub_umoc_ctph_cnt_tx": 356456044,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 2348671349,
+              "tx_busi_flit_num": 1251913267519,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:3:1:6": {
+          "stat": {
+            "begin": 534241377347540,
+            "end": 534241877355580,
+            "values": {
+              "port_id": 6,
+              "ub_umoc_ctph_cnt_rx": 356456044,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 2076757346,
+              "rx_busi_flit_num": 1251913267519,
+              "ub_umoc_ctph_cnt_tx": 356457022,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 894529602,
+              "tx_busi_flit_num": 1216522186311,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "before": {
+        "host:1:1:7": {
+          "dl": {
+            "begin": 534242106751400,
+            "end": 534242126752810,
+            "values": {
+              "port_id": 7,
+              "tx_busi_pkt_num": 129197745339,
+              "tx_busi_block_num": 142158180449,
+              "tx_busi_flit_num": 1322229827179,
+              "rx_busi_pkt_num": 129197745339,
+              "rx_busi_block_num": 139619251223,
+              "rx_busi_flit_num": 665469502345,
+              "tx_ctrl_pkt_num": 195863486703,
+              "tx_ctrl_pkt_flit_num": 391726973414,
+              "rx_ctrl_pkt_num": 170670247711,
+              "rx_ctrl_pkt_flit_num": 341340495430,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:1:1:5": {
+          "stat": {
+            "begin": 534242107348250,
+            "end": 534242516677710,
+            "values": {
+              "port_id": 5,
+              "ub_umoc_ctph_cnt_rx": 351721934,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 881801425,
+              "rx_busi_flit_num": 1208024228255,
+              "ub_umoc_ctph_cnt_tx": 351720944,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 1425657474,
+              "tx_busi_flit_num": 1245963147122,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:2:1:5": {
+          "stat": {
+            "begin": 534242108052750,
+            "end": 534242586492740,
+            "values": {
+              "port_id": 5,
+              "ub_umoc_ctph_cnt_rx": 351720944,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 881801425,
+              "rx_busi_flit_num": 1245963147122,
+              "ub_umoc_ctph_cnt_tx": 351721934,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 683740815,
+              "tx_busi_flit_num": 1208024228255,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:1:1:6": {
+          "stat": {
+            "begin": 534242109501800,
+            "end": 534242569475270,
+            "values": {
+              "port_id": 6,
+              "ub_umoc_ctph_cnt_rx": 356457022,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 2076757346,
+              "rx_busi_flit_num": 1216522186311,
+              "ub_umoc_ctph_cnt_tx": 356456044,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 2348671349,
+              "tx_busi_flit_num": 1251913267519,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:3:1:6": {
+          "stat": {
+            "begin": 534242110132220,
+            "end": 534242562760010,
+            "values": {
+              "port_id": 6,
+              "ub_umoc_ctph_cnt_rx": 356456044,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 2076757346,
+              "rx_busi_flit_num": 1251913267519,
+              "ub_umoc_ctph_cnt_tx": 356457022,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 894529602,
+              "tx_busi_flit_num": 1216522186311,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        }
+      },
+      "start": 534242587708900,
+      "stop": 534243559905310,
+      "after": {
+        "host:1:1:7": {
+          "dl": {
+            "begin": 534243560417610,
+            "end": 534243579953840,
+            "values": {
+              "port_id": 7,
+              "tx_busi_pkt_num": 129197746255,
+              "tx_busi_block_num": 142158181417,
+              "tx_busi_flit_num": 1322229833600,
+              "rx_busi_pkt_num": 129197746255,
+              "rx_busi_block_num": 139619256897,
+              "rx_busi_flit_num": 665469670508,
+              "tx_ctrl_pkt_num": 195863493733,
+              "tx_ctrl_pkt_flit_num": 391726987474,
+              "rx_ctrl_pkt_num": 170670250469,
+              "rx_ctrl_pkt_flit_num": 341340500946,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:1:1:5": {
+          "stat": {
+            "begin": 534243561109090,
+            "end": 534244012669900,
+            "values": {
+              "port_id": 5,
+              "ub_umoc_ctph_cnt_rx": 351721934,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 885995729,
+              "rx_busi_flit_num": 1208028422559,
+              "ub_umoc_ctph_cnt_tx": 351720944,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 1429851778,
+              "tx_busi_flit_num": 1246080587634,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:2:1:5": {
+          "stat": {
+            "begin": 534243562143980,
+            "end": 534243994819830,
+            "values": {
+              "port_id": 5,
+              "ub_umoc_ctph_cnt_rx": 351720944,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 885995729,
+              "rx_busi_flit_num": 1246080587634,
+              "ub_umoc_ctph_cnt_tx": 351721934,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 687935119,
+              "tx_busi_flit_num": 1208028422559,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:1:1:6": {
+          "stat": {
+            "begin": 534243562716250,
+            "end": 534244012939640,
+            "values": {
+              "port_id": 6,
+              "ub_umoc_ctph_cnt_rx": 356457022,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 2080951650,
+              "rx_busi_flit_num": 1216526380615,
+              "ub_umoc_ctph_cnt_tx": 356456044,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 2352865653,
+              "tx_busi_flit_num": 1252030708031,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        },
+        "npu:3:1:6": {
+          "stat": {
+            "begin": 534243563314900,
+            "end": 534244010000910,
+            "values": {
+              "port_id": 6,
+              "ub_umoc_ctph_cnt_rx": 356456044,
+              "ub_umoc_ntph_cnt_rx": 0,
+              "ub_mem_pkt_cnt_rx": 2080951650,
+              "rx_busi_flit_num": 1252030708031,
+              "ub_umoc_ctph_cnt_tx": 356457022,
+              "ub_umoc_ntph_cnt_tx": 0,
+              "ub_mem_pkt_cnt_tx": 898723906,
+              "tx_busi_flit_num": 1216526380615,
+              "retry_req_sum": 1,
+              "retry_ack_sum": 1,
+              "crc_error_sum": 0
+            }
+          }
+        }
+      }
+    }
+  ]
+}

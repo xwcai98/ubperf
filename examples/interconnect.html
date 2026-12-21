@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ubperf · 互连流量</title>
+  <style>
+    :root {
+      --ink: #152e44;
+      --mid: #50677a;
+      --tx: #137bbd;
+      --rx: #008670;
+      --line: #dce5ed;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f2f6fa;
+      color: var(--ink);
+      font:
+        15px/1.55 "Segoe UI",
+        Arial,
+        "Microsoft YaHei",
+        "Droid Sans Fallback",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main,
+    header div {
+      max-width: 1250px;
+      margin: auto;
+      padding: 0 3%;
+    }
+    header {
+      background: #102a43;
+      color: white;
+    }
+    header div,
+    .row,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    header div {
+      padding-block: 17px;
+    }
+    strong {
+      font-size: 23px;
+    }
+    header span {
+      color: #b5cddd;
+    }
+    small,
+    footer {
+      font-size: 13px;
+      color: var(--mid);
+    }
+    .push {
+      margin-left: auto;
+    }
+    h1 {
+      font-size: 26px;
+      margin: 22px 0 12px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      border: 1px solid #c4d4e1;
+      background: white;
+      border-radius: 7px;
+      padding: 6px 12px;
+      color: var(--ink);
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover,
+    button.active {
+      color: white;
+      background: #125c91;
+      border-color: #125c91;
+    }
+    nav {
+      gap: 6px;
+      margin: 8px 0;
+    }
+    input {
+      width: 175px;
+    }
+    .warn {
+      border-left: 4px solid #df913b;
+      background: #fff2db;
+      padding: 9px 14px;
+      margin: 14px 0;
+      color: #784607;
+    }
+    .warn:empty {
+      display: none;
+    }
+    section {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      margin: 14px 0;
+      overflow: hidden;
+    }
+    section > .row {
+      padding: 14px 20px;
+    }
+    .table {
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      padding: 10px 14px;
+      border-top: 1px solid var(--line);
+    }
+    th {
+      background: #f7fafc;
+      font-weight: 500;
+      font-size: 13px;
+      color: var(--mid);
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+      padding-left: 20px;
+    }
+    tr:hover {
+      background: #f4faff;
+    }
+    code {
+      font-size: 14px;
+    }
+    .tx {
+      color: var(--tx);
+    }
+    .rx {
+      color: var(--rx);
+    }
+    .rate {
+      width: 27%;
+      min-width: 202px;
+    }
+    .track {
+      display: inline-block;
+      width: 45%;
+      height: 10px;
+      background: #edf2f7;
+      margin-right: 10px;
+      vertical-align: middle;
+      border-radius: 3px;
+      text-align: left;
+    }
+    .track i {
+      display: block;
+      height: 100%;
+      border-radius: 3px;
+      background: currentColor;
+    }
+    #timeline {
+      display: flex;
+      gap: 5px;
+      padding: 10px 20px;
+      overflow: auto;
+    }
+    #timeline button {
+      flex: 1;
+      min-width: 64px;
+      height: 75px;
+      position: relative;
+      background: #f2f6fa;
+      padding: 4px;
+      font-size: 12px;
+      border-color: transparent;
+    }
+    #timeline button.active,
+    #timeline button:hover {
+      border-color: #3c7699;
+      background: #e5f2fa;
+      color: var(--ink);
+    }
+    #timeline b {
+      display: inline-block;
+      width: 18%;
+      max-width: 28px;
+      vertical-align: bottom;
+      margin: 0 1px;
+    }
+    #timeline div {
+      height: 42px;
+      line-height: 42px;
+    }
+    [hidden] {display:none!important}
+    select {max-width:100%}
+    #explore {padding:16px;overflow:auto}
+    #explore .row {padding:0 0 12px}
+    #visual {min-width:0}
+    #explore .row {gap:8px}
+    #explore select {font-size:14px}
+    #legend {margin-left:auto}
+    .source {display:grid;grid-template-columns:220px 1fr;align-items:center;border-top:1px solid var(--line);padding:14px 0;gap:22px}
+    .summary {display:grid;gap:2px;padding-left:10px;border-left:3px solid #91bada}
+    .summary h2 {font-size:16px}
+    .summary small {font-weight:400;font-size:12px}
+    .summary strong {font-size:19px;overflow-wrap:anywhere}
+    .groups,.chips {display:flex;gap:12px 20px;flex-wrap:wrap}
+    .chips {gap:4px;margin-top:3px}
+    .cluster small {font-size:12px}
+    .heat {font-size:12px;padding:7px;min-width:32px;font-weight:600;border:none;border-radius:5px}
+    .heat:hover,.heat:focus-visible {outline:2px solid var(--ink);outline-offset:1px}
+    .heat:disabled {background:white;border:1px dashed #b7c8d5;color:#637487;cursor:default}
+    .matrices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(490px,100%),1fr));gap:14px}
+    .matrixWrap {overflow:auto}
+    .matrix {display:grid;gap:4px;align-items:center;text-align:center;font-size:12px}
+    .matrix b {position:sticky;left:0;background:white;padding:7px 0}
+    .matrix .heat {padding:10px 1px;font-size:12px}
+    .lanes {display:grid;gap:5px;align-items:center;overflow:auto;padding:3px;text-align:center}
+    .lanes button {padding:6px 10px;background:#f7fafc;border-color:#e0e8f0}
+    .lanes button.active,.lanes button:hover {border-color:var(--tx);background:#edf6fe}
+    .lanes span {display:grid;grid-template-columns:minmax(0,1fr) 117px;text-align:right;align-items:center;font-size:13px;font-weight:600;white-space:nowrap}
+    .lanes em {min-width:0;margin-right:6px}
+    .lanes i {display:block;height:7px;border-radius:2px;background:currentColor}
+    .lanes label {position:sticky;left:0;background:white;font-size:14px;font-weight:bold;text-align:left;padding:15px 0}
+    #inspect {display:block;margin-top:12px;min-height:22px;overflow-wrap:anywhere}
+    #explore table {font-size:14px}
+    #explore td b {padding:4px 6px;border-radius:5px}
+    .up {background:#e1f4ef;color:#006653}
+    .down {background:#fff1de;color:#8b480d}
+    @media (max-width:720px){
+      .source {grid-template-columns:1fr;gap:10px}
+      #legend {margin-left:0}
+      .groups {gap:8px 14px}
+      #modes button {font-size:14px;padding:6px 9px}
+    }
+    footer {
+      padding-bottom: 26px;
+    }
+    @media (max-width: 720px) {
+      .push {
+        margin-left: 0;
+      }
+      h1 {
+        font-size: 21px;
+      }
+      td,
+      th {
+        padding: 8px;
+      }
+      section > .row {
+        gap: 8px;
+      }
+    }
+  </style>
+  <header>
+    <div><strong>ubperf</strong><span>互连流量</span><span class="push">离线报告 · A5</span></div>
+  </header>
+  <main>
+    <div class="row">
+      <h1 id="title"></h1>
+      <div class="push" id="time"></div>
+    </div>
+    <div class="warn" id="alert" role="status"></div>
+    <nav id="modes">
+      <button data-mode="map">拓扑热力图</button>
+      <button data-mode="lanes">多源时间轴</button>
+      <button data-mode="matrix">NPU 端口矩阵</button>
+      <button data-mode="compare">实验对比</button>
+      <select id="window" class="push" aria-label="当前窗口"></select>
+    </nav>
+    <section id="explore">
+      <div class="row">
+        <select id="metric" aria-label="方向"><option value="peak">双向取峰值</option><option value="tx">TX</option><option value="rx">RX</option></select>
+        <select id="pciEvent" aria-label="PCIe 事件"></select>
+        <select id="linkEvent" aria-label="SLLC 事件"></select>
+        <select id="reference" aria-label="对比窗口"></select>
+        <select id="scale" aria-label="色阶"><option value="sqrt">平方根色阶</option><option value="log">对数色阶</option></select>
+        <select id="units" aria-label="矩阵数值"><option value="rate">实际速率</option><option value="pct">相对峰值</option></select>
+        <select id="compareSort" aria-label="对比排序"><option value="change">变化幅度优先</option><option value="delta">分源按速率差</option><option value="port">按测点名称</option></select>
+        <small id="legend"></small>
+      </div>
+      <div id="visual"></div><small id="inspect" aria-live="polite"></small>
+    </section>
+    <details id="detailTrend"><summary>单端点趋势</summary>
+    <section id="history">
+      <div class="row">
+        <h2>窗口趋势</h2>
+        <select id="scope" aria-label="趋势端点"></select
+        ><small>UB 业务字节 / PMU 原始增量 · 点击切换窗口</small><span class="push tx">■ TX 发送</span
+        ><span class="rx">■ RX 接收</span>
+      </div>
+      <div id="timeline"></div>
+    </section>
+    </details>
+    <p id="payload" hidden></p>
+    <nav>
+      <button data-view="traffic">业务流量</button><button data-view="packets">包长与控制</button
+      ><button data-view="protocol">协议与错误</button>
+      <input id="filter" class="push" placeholder="筛选端口，例如 1:1:7" aria-label="端口筛选" />
+      <select id="sort" aria-label="排序">
+        <option value="peak">峰值方向优先</option>
+        <option value="tx">TX 优先</option>
+        <option value="rx">RX 优先</option>
+        <option value="name">按端口编号</option>
+      </select>
+    </nav>
+    <div id="panels"></div>
+    <footer>
+      TX 和 RX 从各自端口观察，Host 与 NPU
+      可能记录同一笔传输，请勿跨端相加。业务字节包含封装和填充。速率按每个端口的实际读取间隔计算，使用十进制单位。<br />
+      “—”
+      表示计数器不可用或分母为零。包长为业务字节除以业务包数。控制占比为控制字节除以业务与控制字节之和。协议列按
+      TX / RX 展示，不与业务包数相加。<span id="note"></span>
+    </footer>
+  </main>
+  <script id="trace" type="application/json">
+    {"windows": [{"duration": 0.05008956, "span_ms": 379.74813, "rows": [{"port": "host:1:1:7", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 0.435027255, "tx_business_bytes": 37220, "tx_Bps": 85557.85774847602, "tx_packets": 260, "tx_mean_packet_B": 143.15384615384616, "tx_control_bytes": 80120, "tx_control_packets": 2003, "tx_control_pct": 68.28021135162774, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 0.435027255, "rx_business_bytes": 964480, "rx_Bps": 2217056.492242078, "rx_packets": 260, "rx_mean_packet_B": 3709.5384615384614, "rx_control_bytes": 32920, "rx_control_packets": 823, "rx_control_pct": 3.3005815119310205, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:0:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 0.435621875, "tx_business_bytes": 1201440, "tx_Bps": 2757988.2208624166, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 321, "tx_ntph": 0, "rx_seconds": 0.435621875, "rx_business_bytes": 43320, "rx_Bps": 99444.04192282585, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 321, "rx_ntph": 0}, {"port": "hisi_sccl0_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl0_sllc1", "side": "sllc", "tx_data": 95074, "tx_data_per_s": 1677028.5158701572, "rx_data": 75729, "rx_data_per_s": 1335428.9952567222, "tx_req": 64013, "tx_req_per_s": 1133248.0383299955, "rx_req": 108391, "rx_req_per_s": 1918786.8011911628}, {"port": "hisi_sccl0_sllc2", "side": "sllc", "tx_data": 5257, "tx_data_per_s": 93435.8016772233, "rx_data": 10045, "rx_data_per_s": 177850.786996372, "tx_req": 7974, "tx_req_per_s": 141738.15342595195, "rx_req": 40, "rx_req_per_s": 708.2664611749574}, {"port": "hisi_sccl10_sllc0", "side": "sllc", "tx_data": 116373, "tx_data_per_s": 2053190.3200314895, "rx_data": 59430, "rx_data_per_s": 1048582.9309472058, "tx_req": 55649, "tx_req_per_s": 981872.5254250446, "rx_req": 96391, "rx_req_per_s": 1700726.422669624}, {"port": "hisi_sccl10_sllc1", "side": "sllc", "tx_data": 2167, "tx_data_per_s": 38234.59562195354, "rx_data": 4308, "rx_data_per_s": 76010.21868111684, "tx_req": 1728, "tx_req_per_s": 30488.649418113186, "rx_req": 28435, "rx_req_per_s": 498710.99824806605}, {"port": "hisi_sccl1_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl1_sllc1", "side": "sllc", "tx_data": 13697, "tx_data_per_s": 240203.59696863306, "rx_data": 6505, "rx_data_per_s": 114075.73576657492, "tx_req": 791, "tx_req_per_s": 13970.723298433018, "rx_req": 7597, "rx_req_per_s": 134188.21429347352}, {"port": "hisi_sccl1_sllc2", "side": "sllc", "tx_data": 8373, "tx_data_per_s": 148523.17621415434, "rx_data": 5195, "rx_data_per_s": 92158.85170248178, "tx_req": 2314, "tx_req_per_s": 41051.57312324768, "rx_req": 20521, "rx_req_per_s": 364052.9107024566}, {"port": "hisi_sccl2_sllc0", "side": "sllc", "tx_data": 11438, "tx_data_per_s": 202929.29267840052, "rx_data": 5892, "rx_data_per_s": 104951.5694463395, "tx_req": 40, "tx_req_per_s": 712.5512881056842, "rx_req": 7927, "rx_req_per_s": 141772.8383129694}, {"port": "hisi_sccl2_sllc1", "side": "sllc", "tx_data": 76526, "tx_data_per_s": 1368787.1246795398, "rx_data": 103565, "rx_data_per_s": 1859886.012953204, "tx_req": 112569, "tx_req_per_s": 2013598.9344663154, "rx_req": 69745, "rx_req_per_s": 1252500.2415388667}, {"port": "hisi_sccl8_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl8_sllc1", "side": "sllc", "tx_data": 4297, "tx_data_per_s": 77158.15230555992, "rx_data": 2132, "rx_data_per_s": 38282.31628124287, "tx_req": 27406, "tx_req_per_s": 492097.10649199726, "rx_req": 1690, "rx_req_per_s": 30345.106456558824}, {"port": "hisi_sccl8_sllc2", "side": "sllc", "tx_data": 59271, "tx_data_per_s": 1064238.1784830363, "rx_data": 123453, "rx_data_per_s": 2216624.1876390968, "tx_req": 100000, "tx_req_per_s": 1795506.5294492696, "rx_req": 58421, "rx_req_per_s": 1048937.6142374414}, {"port": "hisi_sccl9_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl9_sllc1", "side": "sllc", "tx_data": 9076, "tx_data_per_s": 162933.28747169403, "rx_data": 8608, "rx_data_per_s": 153750.801529649, "tx_req": 819, "tx_req_per_s": 14626.838802592325, "rx_req": 7994, "rx_req_per_s": 142766.11217551696}, {"port": "hisi_sccl9_sllc2", "side": "sllc", "tx_data": 2298, "tx_data_per_s": 41040.192063812676, "rx_data": 6549, "rx_data_per_s": 116958.8136743766, "tx_req": 2292, "tx_req_per_s": 40932.76703719274, "rx_req": 9991, "rx_req_per_s": 178428.55714142843}, {"port": "hisi_pcie6_core2@0000:a4:00.0", "side": "pcie", "rx_mwr_flux": 0, "rx_mwr_flux_per_s": 0.0, "tx_mwr_flux": 0, "tx_mwr_flux_per_s": 0.0, "rx_mrd_flux": 0, "rx_mrd_flux_per_s": 0.0, "tx_mrd_flux": 0, "tx_mrd_flux_per_s": 0.0, "rx_cpl_flux": 0, "rx_cpl_flux_per_s": 0.0, "tx_cpl_flux": 0, "tx_cpl_flux_per_s": 0.0}], "exit_code": null}, {"duration": 0.05502612, "span_ms": 3226.98282, "rows": [{"port": "host:1:1:7", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 0.43306988, "tx_business_bytes": 37320, "tx_Bps": 86175.46895664967, "tx_packets": 261, "tx_mean_packet_B": 142.98850574712642, "tx_control_bytes": 80400, "tx_control_packets": 2010, "tx_control_pct": 68.29765545361876, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 0.43306988, "rx_business_bytes": 964580, "rx_Bps": 2227307.980873664, "rx_packets": 261, "rx_mean_packet_B": 3695.7088122605364, "rx_control_bytes": 33320, "rx_control_packets": 833, "rx_control_pct": 3.3390119250425894, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:0:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 1.860753675, "tx_business_bytes": 7606660, "tx_Bps": 4087945.708343153, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 2000, "tx_ntph": 0, "rx_seconds": 1.860753675, "rx_business_bytes": 211780, "rx_Bps": 113814.09739792667, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 2000, "rx_ntph": 0}, {"port": "hisi_sccl0_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl0_sllc1", "side": "sllc", "tx_data": 645436, "tx_data_per_s": 10550651.499902166, "rx_data": 576625, "rx_data_per_s": 9429432.847311787, "tx_req": 488734, "tx_req_per_s": 7992702.239976006, "rx_req": 764772, "rx_req_per_s": 12513488.735566132}, {"port": "hisi_sccl0_sllc2", "side": "sllc", "tx_data": 7492, "tx_data_per_s": 122204.32327969522, "rx_data": 13639, "rx_data_per_s": 223307.47863114922, "tx_req": 10085, "tx_req_per_s": 165215.98242239558, "rx_req": 1204, "rx_req_per_s": 19729.104968834075}, {"port": "hisi_sccl10_sllc0", "side": "sllc", "tx_data": 763321, "tx_data_per_s": 12499005.248684553, "rx_data": 427542, "rx_data_per_s": 7001204.580155672, "tx_req": 479621, "tx_req_per_s": 7854146.565451521, "rx_req": 735103, "rx_req_per_s": 12038323.34074146}, {"port": "hisi_sccl10_sllc1", "side": "sllc", "tx_data": 264737, "tx_data_per_s": 4335685.50021528, "rx_data": 13097, "rx_data_per_s": 215030.2835273701, "tx_req": 133710, "tx_req_per_s": 2195445.7349226275, "rx_req": 40501, "rx_req_per_s": 665020.849120347}, {"port": "hisi_sccl1_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl1_sllc1", "side": "sllc", "tx_data": 16622, "tx_data_per_s": 274629.8643042308, "rx_data": 14032, "rx_data_per_s": 232765.8008117276, "tx_req": 2181, "tx_req_per_s": 36183.61567392606, "rx_req": 9931, "rx_req_per_s": 165479.3786466783}, {"port": "hisi_sccl1_sllc2", "side": "sllc", "tx_data": 10577, "tx_data_per_s": 176249.2584766945, "rx_data": 8902, "rx_data_per_s": 148340.28681899403, "tx_req": 2485, "tx_req_per_s": 41410.075562972896, "rx_req": 24404, "rx_req_per_s": 406683.4468305221}, {"port": "hisi_sccl2_sllc0", "side": "sllc", "tx_data": 13050, "tx_data_per_s": 218061.69057129655, "rx_data": 7322, "rx_data_per_s": 122789.38852829824, "tx_req": 1953, "tx_req_per_s": 32757.05186533212, "rx_req": 9873, "rx_req_per_s": 166198.32731054476}, {"port": "hisi_sccl2_sllc1", "side": "sllc", "tx_data": 570620, "tx_data_per_s": 9606654.454218555, "rx_data": 625912, "rx_data_per_s": 10576829.161545083, "tx_req": 745226, "tx_req_per_s": 12593301.584179364, "rx_req": 479606, "rx_req_per_s": 8104745.255462734}, {"port": "hisi_sccl8_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl8_sllc1", "side": "sllc", "tx_data": 12934, "tx_data_per_s": 219030.37653614653, "rx_data": 264664, "rx_data_per_s": 4482733.623347667, "tx_req": 38962, "tx_req_per_s": 659961.9152412548, "rx_req": 133654, "rx_req_per_s": 2264424.7076328057}, {"port": "hisi_sccl8_sllc2", "side": "sllc", "tx_data": 413238, "tx_data_per_s": 7001417.266936678, "rx_data": 732122, "rx_data_per_s": 12403368.95262872, "tx_req": 700772, "tx_req_per_s": 11871282.241187068, "rx_req": 466539, "rx_req_per_s": 7903420.64993721}, {"port": "hisi_sccl9_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl9_sllc1", "side": "sllc", "tx_data": 10182, "tx_data_per_s": 172445.8553548147, "rx_data": 14672, "rx_data_per_s": 248479.51940755112, "tx_req": 1703, "tx_req_per_s": 28839.70239730238, "rx_req": 9767, "rx_req_per_s": 165384.52876585076}, {"port": "hisi_sccl9_sllc2", "side": "sllc", "tx_data": 3109, "tx_data_per_s": 52601.33836483436, "rx_data": 4610, "rx_data_per_s": 77985.5833245508, "tx_req": 3121, "tx_req_per_s": 52788.46927985094, "rx_req": 9947, "rx_req_per_s": 168215.8750666936}, {"port": "hisi_pcie6_core2@0000:a4:00.0", "side": "pcie", "rx_mwr_flux": 4326400, "rx_mwr_flux_per_s": 72037474.67224398, "tx_mwr_flux": 0, "tx_mwr_flux_per_s": 0.0, "rx_mrd_flux": 1536, "rx_mrd_flux_per_s": 25643.966580702614, "tx_mrd_flux": 0, "tx_mrd_flux_per_s": 0.0, "rx_cpl_flux": 0, "rx_cpl_flux_per_s": 0.0, "tx_cpl_flux": 11136, "tx_cpl_flux_per_s": 185882.41735276463}], "exit_code": null}, {"duration": 0.06065914, "span_ms": 378.4665, "rows": [{"port": "host:1:1:7", "side": "host", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 0.44517497, "tx_business_bytes": 37420, "tx_Bps": 84056.83724761075, "tx_packets": 262, "tx_mean_packet_B": 142.82442748091603, "tx_control_bytes": 80720, "tx_control_packets": 2018, "tx_control_pct": 68.32571525308956, "tx_mem": null, "tx_ctph": null, "tx_ntph": null, "rx_seconds": 0.44517497, "rx_business_bytes": 964680, "rx_Bps": 2166968.1923042526, "rx_packets": 262, "rx_mean_packet_B": 3681.9847328244273, "rx_control_bytes": 33560, "rx_control_packets": 839, "rx_control_pct": 3.361916973874018, "rx_mem": null, "rx_ctph": null, "rx_ntph": null}, {"port": "npu:0:0:0", "side": "npu", "retry_req_sum": 0, "retry_ack_sum": 0, "crc_error_sum": 0, "tx_seconds": 0.441906035, "tx_business_bytes": 1201540, "tx_Bps": 2718994.321949009, "tx_packets": null, "tx_mean_packet_B": null, "tx_control_bytes": null, "tx_control_packets": null, "tx_control_pct": null, "tx_mem": 0, "tx_ctph": 322, "tx_ntph": 0, "rx_seconds": 0.441906035, "rx_business_bytes": 43420, "rx_Bps": 98256.18244837956, "rx_packets": null, "rx_mean_packet_B": null, "rx_control_bytes": null, "rx_control_packets": null, "rx_control_pct": null, "rx_mem": 0, "rx_ctph": 322, "rx_ntph": 0}, {"port": "hisi_sccl0_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl0_sllc1", "side": "sllc", "tx_data": 218709, "tx_data_per_s": 3317538.636282277, "rx_data": 80270, "rx_data_per_s": 1213432.62508696, "tx_req": 53631, "tx_req_per_s": 810659.4515340345, "rx_req": 263265, "rx_req_per_s": 3979153.8979505314}, {"port": "hisi_sccl0_sllc2", "side": "sllc", "tx_data": 6851, "tx_data_per_s": 103208.28474338708, "rx_data": 15998, "rx_data_per_s": 240983.92782713627, "tx_req": 10209, "tx_req_per_s": 153276.94211224304, "rx_req": 3244, "rx_req_per_s": 48700.05092187815}, {"port": "hisi_sccl10_sllc0", "side": "sllc", "tx_data": 259386, "tx_data_per_s": 3894094.7234870875, "rx_data": 68029, "rx_data_per_s": 1021295.9013800683, "tx_req": 42812, "tx_req_per_s": 639494.9525427587, "rx_req": 252784, "rx_req_per_s": 3775520.354300049}, {"port": "hisi_sccl10_sllc1", "side": "sllc", "tx_data": 1052168, "tx_data_per_s": 15714857.324560506, "rx_data": 8884, "rx_data_per_s": 132675.43204640356, "tx_req": 529411, "tx_req_per_s": 7906225.8069140855, "rx_req": 40856, "rx_req_per_s": 610136.4548616852}, {"port": "hisi_sccl1_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl1_sllc1", "side": "sllc", "tx_data": 16604, "tx_data_per_s": 247920.91496016976, "rx_data": 15485, "rx_data_per_s": 231212.12940174664, "tx_req": 1978, "tx_req_per_s": 29534.7265223188, "rx_req": 10791, "rx_req_per_s": 161125.93146496336}, {"port": "hisi_sccl1_sllc2", "side": "sllc", "tx_data": 8655, "tx_data_per_s": 129221.63189527299, "rx_data": 8605, "rx_data_per_s": 128474.36947526618, "tx_req": 2809, "tx_req_per_s": 41939.63887119215, "rx_req": 22896, "rx_req_per_s": 341846.4485952285}, {"port": "hisi_sccl2_sllc0", "side": "sllc", "tx_data": 16227, "tx_data_per_s": 242291.09093851925, "rx_data": 6899, "rx_data_per_s": 103010.98465302066, "tx_req": 3244, "tx_req_per_s": 48597.08863890251, "rx_req": 10089, "rx_req_per_s": 151148.94320835767}, {"port": "hisi_sccl2_sllc1", "side": "sllc", "tx_data": 80709, "tx_data_per_s": 1213150.8929794054, "rx_data": 226951, "rx_data_per_s": 3411611.393393965, "tx_req": 269625, "tx_req_per_s": 4052835.293675548, "rx_req": 53124, "rx_req_per_s": 798531.1260139657}, {"port": "hisi_sccl8_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl8_sllc1", "side": "sllc", "tx_data": 8783, "tx_data_per_s": 132375.43137314302, "rx_data": 1052148, "rx_data_per_s": 15860012.568648594, "tx_req": 40809, "tx_req_per_s": 615254.1230649964, "rx_req": 529395, "rx_req_per_s": 7982073.787686593}, {"port": "hisi_sccl8_sllc2", "side": "sllc", "tx_data": 65965, "tx_data_per_s": 994706.8596698053, "rx_data": 254745, "rx_data_per_s": 3841290.300789112, "tx_req": 239331, "tx_req_per_s": 3608791.886834019, "rx_req": 40355, "rx_req_per_s": 608489.7858004373}, {"port": "hisi_sccl9_sllc0", "side": "sllc", "tx_data": 0, "tx_data_per_s": 0.0, "rx_data": 0, "rx_data_per_s": 0.0, "tx_req": 0, "tx_req_per_s": 0.0, "rx_req": 0, "rx_req_per_s": 0.0}, {"port": "hisi_sccl9_sllc1", "side": "sllc", "tx_data": 13239, "tx_data_per_s": 199621.0532283605, "rx_data": 14493, "rx_data_per_s": 218527.73853268416, "tx_req": 1002, "tx_req_per_s": 15108.304833119575, "rx_req": 10684, "rx_req_per_s": 161094.550317922}, {"port": "hisi_sccl9_sllc2", "side": "sllc", "tx_data": 3753, "tx_data_per_s": 56588.00988578812, "rx_data": 5857, "rx_data_per_s": 88312.02355308959, "tx_req": 3727, "tx_req_per_s": 56195.5732604364, "rx_req": 13770, "rx_req_per_s": 207622.37997368307}, {"port": "hisi_pcie6_core2@0000:a4:00.0", "side": "pcie", "rx_mwr_flux": 17305600, "rx_mwr_flux_per_s": 260162014.95673013, "tx_mwr_flux": 0, "tx_mwr_flux_per_s": 0.0, "rx_mrd_flux": 6144, "rx_mrd_flux_per_s": 92338.37928109521, "tx_mrd_flux": 0, "tx_mrd_flux_per_s": 0.0, "rx_cpl_flux": 0, "rx_cpl_flux_per_s": 0.0, "tx_cpl_flux": 44544, "tx_cpl_flux_per_s": 669246.6557950143}], "exit_code": null}], "references": []}
+  </script>
+  <script>
+    const {windows, references} = JSON.parse(document.getElementById("trace").textContent);
+    const el = (id) => document.getElementById(id);
+    const sides = [...new Set(windows[0].rows.map((r) => r.side))].sort();
+    const fmt = (x, d = 0) =>
+      x == null
+        ? "—"
+        : x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+    const volume = (x) => {
+      if (x == null) return "—";
+      const k = Math.min(4, Math.floor(Math.log10(Math.max(1, x)) / 3));
+      return fmt(x / 1000 ** k, k ? 2 : 0) + " " + ["B", "KB", "MB", "GB", "TB"][k];
+    };
+    const sum = (rows, key) => rows.reduce((s, r) => s + r[key], 0);
+    let selected = 0,
+      view = "traffic";
+    const isPMU = (s) => s === "pcie" || s === "sllc";
+    const events = (r) => Object.keys(r).filter((k) => /^(tx|rx)_/.test(k) && !k.endsWith("_per_s"));
+    const hasUB = sides.some((s) => !isPMU(s));
+    document.querySelectorAll("[data-view], footer").forEach((e) => e.hidden = !hasUB);
+    for (const side of sides) {
+      if (!isPMU(side)) {
+        el("scope").add(new Option(side.toUpperCase(), side));
+        continue;
+      }
+      for (const r of windows[0].rows.filter((r) => r.side === side)) {
+        const families = new Set(events(r).map((k) => k.slice(3)));
+        for (const family of families)
+          el("scope").add(new Option(r.port + " · " + family, r.port + "/" + family));
+      }
+    }
+    function timeline() {
+      el("detailTrend").hidden = windows.length === 1;
+      if (!el("detailTrend").open) return;
+      const [scope, family] = el("scope").value.split("/");
+      const label = (x) => family ? fmt(x) : volume(x);
+      const series = windows.map((w) => {
+        if (family) {
+          const row = w.rows.find((r) => r.port === scope);
+          return [row["tx_" + family], row["rx_" + family]];
+        }
+        const rows = w.rows.filter((r) => r.side === el("scope").value);
+        return [sum(rows, "tx_business_bytes"), sum(rows, "rx_business_bytes")];
+      });
+      const peak = series.reduce((m, [x, y]) => Math.max(m, x || 0, y || 0), 1);
+      el("timeline").innerHTML = series
+        .map(
+          ([x, y], i) =>
+            `<button data-window="${i}" title="TX ${label(x)} / RX ${label(y)}" class="${i === selected ? "active" : ""}">
+     <div><b style="height:${(40 * (x || 0)) / peak}px;background:var(--tx)"></b><b style="height:${(40 * (y || 0)) / peak}px;background:var(--rx)"></b></div>#${i + 1}</button>`,
+        )
+        .join("");
+    }
+    function monitorPanel(side, rows) {
+      const keys = [...new Set(rows.flatMap(events))];
+      const sort = el("sort").value;
+      const score = (r) => Math.max(0, ...keys.filter((k) => sort === "peak" || k.startsWith(sort))
+        .map((k) => r[k + "_per_s"] || 0));
+      rows.sort((a, b) => sort === "name" ? a.port.localeCompare(b.port) : score(b) - score(a));
+      const peak = keys.map((key) => Math.max(1, ...rows.map((r) => r[key + "_per_s"] || 0)));
+      function cell(row, key, index) {
+        const rate = row[key + "_per_s"];
+        if (rate == null) return "<td>—</td>";
+        const net = row["net_" + key + "_per_s"];
+        return `<td class="${key.slice(0, 2)}"><b>${fmt(row[key])}</b>
+          <div><span class="track"><i style="width:${100 * rate / peak[index]}%"></i></span>${fmt(rate,1)}/s</div>
+          ${net == null ? "" : "<small>扣基线 " + fmt(net,1) + "/s</small>"}</td>`;
+      }
+      return `<section><div class="row"><h2>${side === "pcie" ? "PCIe" : "SLLC"}</h2>
+        <small>原始增量与每秒速率 · 每列独立缩放 · 不折算字节</small></div>
+        <div class="table"><table><thead><tr><th>PMU${side === "pcie" ? " @ BDF" : ""}</th>
+        ${keys.map(k => "<th>"+k+"</th>").join("")}</tr></thead><tbody>
+        ${rows.map(r => "<tr><td><code>"+r.port+"</code></td>"+keys.map((k,i)=>cell(r,k,i)).join("")+"</tr>").join("")}
+        </tbody></table></div></section>`;
+    }
+    function panel(side, rows) {
+      if (isPMU(side)) return monitorPanel(side, rows);
+      const score = (r) =>
+        el("sort").value === "peak" ? Math.max(r.tx_Bps, r.rx_Bps) : r[el("sort").value + "_Bps"];
+      rows.sort((a, b) =>
+        el("sort").value === "name"
+          ? a.port.localeCompare(b.port, "en", { numeric: true })
+          : score(b) - score(a),
+      );
+      const peak = rows.reduce((m, r) => Math.max(m, r.tx_Bps, r.rx_Bps), 1);
+      const bar = (x, c) =>
+        `<td class="rate ${c}"><span class="track"><i style="width:${(100 * x) / peak}%"></i></span>${volume(x)}/s</td>`;
+      const cell = (x) => `<td>${x}</td>`;
+      const pair = (r, k, d = 0) => cell(fmt(r["tx_" + k], d) + " / " + fmt(r["rx_" + k], d));
+      const net = "tx_net_Bps" in rows[0];
+      const headings = {
+        traffic: ["TX 速率", "RX 速率", "TX 业务量", "RX 业务量", "间隔 (s)"],
+        packets: ["业务包数", "平均包长 (B)", "控制包数", "控制占比 (%)"],
+        protocol: ["UB Memory", "UMOC CTPH", "UMOC NTPH", "重试请求", "重试 ACK", "CRC"],
+      };
+      if (net) headings.traffic.push("扣基线 TX / RX (B/s)");
+      function cells(r) {
+        if (view === "traffic")
+          return (
+            bar(r.tx_Bps, "tx") +
+            bar(r.rx_Bps, "rx") +
+            cell(volume(r.tx_business_bytes)) +
+            cell(volume(r.rx_business_bytes)) +
+            cell(fmt(r.tx_seconds, 3)) +
+            (net ? pair(r, "net_Bps") : "")
+          );
+        if (view === "packets")
+          return (
+            pair(r, "packets") +
+            pair(r, "mean_packet_B", 1) +
+            pair(r, "control_packets") +
+            pair(r, "control_pct", 2)
+          );
+        return (
+          pair(r, "mem") +
+          pair(r, "ctph") +
+          pair(r, "ntph") +
+          cell(fmt(r.retry_req_sum)) +
+          cell(fmt(r.retry_ack_sum)) +
+          cell(fmt(r.crc_error_sum))
+        );
+      }
+      return `<section><div class="row"><h2>${side.toUpperCase()}</h2>
+    <small>${rows.length} 个端口 · ${side === "host" ? "芯片 / Die / 端口" : "设备 / UB / 端口"}</small>
+    <b class="tx push">TX ${volume(sum(rows, "tx_business_bytes"))}</b>
+    <b class="rx">RX ${volume(sum(rows, "rx_business_bytes"))}</b></div>
+    <div class="table"><table><thead><tr><th>端口</th>${headings[view].map((h) => "<th>" + h + "</th>").join("")}</tr></thead>
+    <tbody>${rows.map((r) => "<tr><td><code>" + r.port + "</code></td>" + cells(r) + "</tr>").join("")}</tbody></table></div></section>`;
+    }
+    // All views share the active window and the same raw rate definitions.
+const order = ["pcie", "sllc", "host", "npu"].filter((side) => sides.includes(side));
+const names = { pcie: "PCIe", sllc: "SLLC", host: "Host UB", npu: "NPU UB" };
+const baselines = [];
+let mode = "map";
+windows.forEach((w, i) => el("window").add(new Option("窗口 " + (i + 1), i)));
+for (const source of [...references, { name: "本次", windows }]) {
+  source.windows.forEach((w, i) => {
+    el("reference").add(new Option(source.name + " · #" + (i + 1), baselines.length));
+    baselines.push(w);
+  });
+}
+if (!references.length && windows.length > 1) el("reference").selectedIndex = 1;
+for (const [side, id] of [
+  ["pcie", "pciEvent"],
+  ["sllc", "linkEvent"],
+]) {
+  const keys = windows[0].rows.filter((r) => r.side === side).flatMap(events);
+  for (const key of new Set(keys.map((k) => k.slice(3))))
+    el(id).add(new Option(names[side] + " · " + key, key));
+  el(id).hidden = !keys.length;
+}
+const rate = (row, d) => {
+  if (!row) return null;
+  const key = isPMU(row.side)
+    ? el(row.side === "pcie" ? "pciEvent" : "linkEvent").value + "_per_s"
+    : "Bps";
+  return row[d + "_" + key] ?? null;
+};
+function value(row) {
+  const d = el("metric").value;
+  if (d !== "peak") return rate(row, d);
+  const rates = ["tx", "rx"].map((dir) => rate(row, dir)).filter((x) => x != null);
+  return rates.length ? Math.max(...rates) : null;
+}
+function unit(side, n) {
+  if (n == null) return "—";
+  return (isPMU(side) ? fmt(n, 1) : volume(n)) + "/s";
+}
+function describe(row) {
+  return (
+    row.port +
+    "   TX " +
+    unit(row.side, rate(row, "tx")) +
+    "   RX " +
+    unit(row.side, rate(row, "rx"))
+  );
+}
+const natural = (a, b) => a.localeCompare(b, "en", { numeric: true });
+function group(rows, key) {
+  const groups = new Map();
+  for (const row of rows) {
+    const k = key(row);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(row);
+  }
+  return [...groups].sort(([a], [b]) => natural(a, b));
+}
+// A single color scale per source. Zero, low activity and missing data stay distinct.
+function intensity(x, peak) {
+  if (!peak || !x) return 0;
+  const fraction = x / peak;
+  return el("scale").value === "log"
+    ? Math.log1p(999 * fraction) / Math.log(1000)
+    : Math.sqrt(fraction);
+}
+function tile(row, peak, text) {
+  const x = value(row);
+  if (x == null) return '<button class="heat" disabled title="未采集">—</button>';
+  const strength = intensity(x, peak);
+  const hue = el("metric").value === "rx" ? 168 : 209;
+  const style =
+    x === 0
+      ? "background:#f1f4f7;color:#637487"
+      : "background:hsl(" +
+        hue +
+        ",72%," +
+        (91 - 60 * strength) +
+        "%);color:" +
+        (strength > 0.68 ? "white" : "#092236");
+  return (
+    '<button class="heat" style="' +
+    style +
+    '" data-port="' +
+    row.port +
+    '" title="' +
+    describe(row) +
+    '">' +
+    text +
+    "</button>"
+  );
+}
+function groupLabel(row) {
+  const [side, chip, die] = row.port.split(":");
+  if (side === "host") return "Chip " + chip + " · Die " + die;
+  if (side === "npu") return "NPU " + chip;
+  if (row.side === "pcie") return row.port.split("@")[0].replace("hisi_", "");
+  return row.port.split("_")[1].toUpperCase();
+}
+function shortName(row) {
+  if (row.side === "pcie") return row.port.split("@0000:")[1];
+  if (row.side === "sllc") return "L" + row.port.split("_sllc")[1];
+  const [, , die, port] = row.port.split(":");
+  return (row.side === "npu" ? "U" + die + " · " : "") + "P" + port;
+}
+function hottest(points) {
+  return points.reduce(
+    (best, r) => (value(r) != null && (!best || value(r) > value(best)) ? r : best),
+    null,
+  );
+}
+function fabric(rows) {
+  el("legend").textContent = "按数据源独立着色 · 浅 → 深表示低 → 高";
+  el("inspect").textContent =
+    "左侧为实测速率最高的测点。每张 NPU 显示各 UB 单元的峰值端口。点选色块筛选明细。";
+  return order
+    .map((side) => {
+      const points = rows.filter((r) => r.side === side).sort((a, b) => natural(a.port, b.port));
+      const best = hottest(points),
+        peak = value(best);
+      const clusters = group(points, groupLabel).map(([name, parts]) => {
+        const cells =
+          side === "npu"
+            ? group(parts, (r) => r.port.split(":")[2]).map(([, items]) => hottest(items))
+            : parts;
+        return (
+          '<div class="cluster"><small>' +
+          name +
+          '</small><div class="chips">' +
+          cells.map((r) => tile(r, peak, shortName(r))).join("") +
+          "</div></div>"
+        );
+      });
+      const dir = el("metric").value;
+      const direction =
+        dir === "peak" && best ? ["tx", "rx"].filter((d) => rate(best, d) === peak).join("/") : dir;
+      const detail = best
+        ? groupLabel(best) + " · " + shortName(best) + " · " + direction.toUpperCase()
+        : "无可用方向";
+      return (
+        '<article class="source"><div class="summary"><h2>' +
+        names[side] +
+        " <small>" +
+        points.length +
+        " 个测点</small></h2>" +
+        "<strong>" +
+        unit(side, peak) +
+        "</strong><small>" +
+        detail +
+        '</small></div><div class="groups">' +
+        clusters.join("") +
+        "</div></article>"
+      );
+    })
+    .join("");
+}
+function compactRate(n) {
+  if (!n) return "0";
+  if (n < 1) return "&lt;1";
+  const k = Math.min(4, Math.floor(Math.log10(n) / 3));
+  const scaled = n / 1000 ** k;
+  return fmt(scaled, scaled < 10 && k ? 1 : 0) + ["", "K", "M", "G", "T"][k];
+}
+function matrix(rows) {
+  const points = rows.filter((r) => r.side === "npu");
+  const peak = value(hottest(points));
+  const lookup = new Map(points.map((r) => [r.port, r]));
+  const devices = group(points, (r) => r.port.split(":")[1]).map(([id]) => id);
+  const absolute = el("units").value === "rate";
+  el("legend").textContent =
+    (absolute ? "单位 B/s · K / M / G 为十进制" : "百分比相对全卡峰值") +
+    " · 峰值 " +
+    unit("npu", peak);
+  el("inspect").textContent = "灰色 0 表示无流量，— 表示未采集。选择对数色阶可以分辨小流量。";
+  const grids = group(points, (r) => r.port.split(":")[2]).map(([die, ports]) => {
+    const cols = group(ports, (r) => r.port.split(":")[3]).map(([id]) => id);
+    const head = cols.map((id) => "<span>P" + id + "</span>").join("");
+    const lines = devices.map((id) => {
+      const cells = cols.map((col) => {
+        const r = lookup.get("npu:" + id + ":" + die + ":" + col);
+        const x = value(r),
+          pct = peak ? (100 * x) / peak : 0;
+        const label = absolute ? compactRate(x) : pct > 0 && pct < 1 ? "&lt;1%" : fmt(pct) + "%";
+        return tile(r, peak, label);
+      });
+      return "<b>NPU " + id + "</b>" + cells.join("");
+    });
+    return (
+      '<div class="matrixWrap"><div class="matrix" style="grid-template-columns:55px repeat(' +
+      cols.length +
+      ',minmax(38px,1fr))"><b>UB ' +
+      die +
+      "</b>" +
+      head +
+      lines.join("") +
+      "</div></div>"
+    );
+  });
+  return '<div class="matrices">' + grids.join("") + "</div>";
+}
+function directionPeak(rows, side, d) {
+  let best = { n: null, port: "" };
+  for (const row of rows) {
+    if (row.side !== side) continue;
+    const n = rate(row, d);
+    if (n != null && (best.n == null || n > best.n)) best = { n, port: row.port };
+  }
+  return best;
+}
+function lanes() {
+  el("legend").innerHTML = '<b class="tx">■ TX 发送</b>　<b class="rx">■ RX 接收</b>　行内共用峰值';
+  el("inspect").textContent = "每列为一个等宽采样窗口。TX 和 RX 分别取最高速率，悬停查看测点。";
+  const header = windows
+    .map((w, i) => "<small>#" + (i + 1) + " · " + fmt(w.duration, 3) + " s</small>")
+    .join("");
+  const lines = order.map((side) => {
+    const pairs = windows.map((w) => ["tx", "rx"].map((d) => directionPeak(w.rows, side, d)));
+    const peak = pairs.flat().reduce((m, v) => Math.max(m, v.n || 0), 0);
+    const cells = pairs.map((pair, i) => {
+      const title = pair
+        .map(({ n, port }, j) => (j ? "RX " : "TX ") + unit(side, n) + " " + port)
+        .join(" · ");
+      const bars = pair.map(({ n }, j) => {
+        const pct = peak ? (100 * n) / peak : 0;
+        return (
+          '<span class="' +
+          (j ? "rx" : "tx") +
+          '"><em><i style="width:' +
+          pct +
+          '%"></i></em>' +
+          unit(side, n) +
+          "</span>"
+        );
+      });
+      return (
+        '<button data-index="' +
+        i +
+        '" title="' +
+        title +
+        '" class="' +
+        (selected === i ? "active" : "") +
+        '">' +
+        bars.join("") +
+        "</button>"
+      );
+    });
+    return "<label>" + names[side] + "</label>" + cells.join("");
+  });
+  return (
+    '<div class="lanes" style="grid-template-columns:85px repeat(' +
+    windows.length +
+    ',minmax(202px,1fr))"><small>方向峰值</small>' +
+    header +
+    lines.join("") +
+    "</div>"
+  );
+}
+function compare(rows) {
+  const ref = baselines[el("reference").selectedIndex];
+  const index = new Map(ref.rows.map((r) => [r.port, r]));
+  const current = new Map(rows.map((r) => [r.port, r]));
+  const ports = [...new Set([...index.keys(), ...current.keys()])];
+  const comparisons = ports.map((port) => {
+    const left = index.get(port),
+      right = current.get(port);
+    const a = value(left),
+      b = value(right);
+    const side = (right || left).side;
+    const matched =
+      a != null &&
+      b != null &&
+      (el("metric").value !== "peak" ||
+        ["tx", "rx"].every((d) => (rate(left, d) == null) === (rate(right, d) == null)));
+    const delta = matched ? b - a : null;
+    return { port, side, a, b, delta, change: matched && a ? (100 * delta) / a : null };
+  });
+  const sort = el("compareSort").value;
+  const score = (r) => (r[sort] == null ? -1 : Math.abs(r[sort]));
+  comparisons.sort((x, y) =>
+    sort === "port"
+      ? natural(x.port, y.port)
+      : (sort === "delta" ? natural(x.side, y.side) : 0) ||
+        score(y) - score(x) ||
+        natural(x.port, y.port),
+  );
+  el("legend").textContent =
+    "A 参考 · B 当前 · " +
+    comparisons.filter((r) => r.delta != null).length +
+    " / " +
+    ports.length +
+    " 个测点可比";
+  el("inspect").textContent =
+    "A 窗口 " +
+    fmt(ref.duration, 4) +
+    " s，快照跨度 " +
+    fmt(ref.span_ms, 1) +
+    " ms。方向覆盖不一致或缺测时不计算变化。" +
+    (ref.exit_code ? "参考负载退出码 " + ref.exit_code : "");
+  const lines = comparisons.map(({ port, side, a, b, delta, change }) => {
+    const peak = Math.max(a, b, 1);
+    const cell = (x, c) =>
+      '<td class="rate ' +
+      c +
+      '"><span class="track"><i style="width:' +
+      (100 * x) / peak +
+      '%"></i></span>' +
+      unit(side, x) +
+      "</td>";
+    const sign = delta > 0 ? "+" : delta < 0 ? "−" : "";
+    const percent =
+      change != null ? sign + fmt(Math.abs(change), 1) + "%" : delta > 0 ? "从零增加" : "—";
+    const diff = delta == null ? "—" : sign + unit(side, Math.abs(delta));
+    return (
+      "<tr><td>" +
+      port +
+      "</td>" +
+      cell(a, "tx") +
+      cell(b, "rx") +
+      "<td>" +
+      diff +
+      '</td><td><b class="' +
+      (delta > 0 ? "up" : delta < 0 ? "down" : "") +
+      '">' +
+      percent +
+      "</b></td></tr>"
+    );
+  });
+  return (
+    '<div class="table"><table><thead><tr><th>测点</th><th>A · 参考</th><th>B · 当前</th><th>速率差 B − A</th><th>变化</th></tr></thead><tbody>' +
+    lines.join("") +
+    "</tbody></table></div>"
+  );
+}
+function renderViews() {
+  el("window").value = selected;
+  el("window").hidden = windows.length === 1;
+  el("reference").hidden = mode !== "compare";
+  el("scale").hidden = mode !== "map" && mode !== "matrix";
+  el("units").hidden = mode !== "matrix";
+  el("compareSort").hidden = mode !== "compare";
+  el("metric").hidden = mode === "lanes";
+  for (const id of ["pciEvent", "linkEvent"])
+    el(id).hidden = mode === "matrix" || !el(id).options.length;
+  for (const b of document.querySelectorAll("[data-mode]")) {
+    const v = b.dataset.mode;
+    b.hidden =
+      (v === "matrix" && !sides.includes("npu")) || (v === "compare" && baselines.length < 2);
+    b.classList.toggle("active", mode === v);
+  }
+  const frame = el("visual");
+  const key = [el("pciEvent").value, el("linkEvent").value].join("/");
+  // Window changes only move the highlight on the multi-window timeline.
+  if (mode === "lanes" && frame.dataset.series === key) {
+    frame
+      .querySelectorAll("[data-index]")
+      .forEach((cell) => cell.classList.toggle("active", Number(cell.dataset.index) === selected));
+  } else {
+    frame.dataset.series = mode === "lanes" ? key : "";
+    frame.innerHTML = { map: fabric, lanes, matrix, compare }[mode](windows[selected].rows);
+  }
+}
+function selectWindow(i) {
+  const previous = selected;
+  selected = Number(i);
+  if (baselines[el("reference").selectedIndex] === windows[selected] && previous !== selected)
+    el("reference").selectedIndex = baselines.indexOf(windows[previous]);
+  timeline();
+  draw();
+  if (mode === "lanes") {
+    const strip = el("visual").querySelector(".lanes");
+    const cell = strip.querySelector(".active");
+    strip.scrollLeft =
+      cell.getBoundingClientRect().left -
+      strip.getBoundingClientRect().left -
+      (strip.clientWidth - cell.offsetWidth) / 2;
+  }
+}
+el("window").onchange = (e) => selectWindow(e.target.value);
+el("modes").onclick = (e) => {
+  if (e.target.dataset.mode) {
+    mode = e.target.dataset.mode;
+    renderViews();
+  }
+};
+el("explore").onchange = renderViews;
+el("visual").onmouseover = (e) => {
+  const button = e.target.closest("button[title]");
+  if (button) el("inspect").textContent = button.title;
+};
+el("visual").onclick = (e) => {
+  const button = e.target.closest("button");
+  if (!button) return;
+  if (button.dataset.index != null) selectWindow(button.dataset.index);
+  if (button.dataset.port) {
+    el("filter").value = button.dataset.port;
+    detailsPanel();
+    el("inspect").textContent = button.title + " · 已筛选下方明细";
+  }
+};
+
+    function draw() {
+      renderViews();
+      const w = windows[selected];
+      el("title").textContent = "采样窗口 " + (selected + 1) + " / " + windows.length;
+      el("time").textContent =
+        "窗口 " + fmt(w.duration, 4) + " s　最大快照跨度 " + fmt(w.span_ms, 1) + " ms";
+      const annotated = w.rows.find((r) => r.payload_bytes);
+      el("payload").hidden = !annotated;
+      if (annotated)
+        el("payload").textContent =
+          annotated.port +
+          " / " +
+          annotated.payload_direction.toUpperCase() +
+          " · 已知有效数据 " +
+          volume(annotated.payload_bytes) +
+          " · 平均载荷 (B/包) " +
+          fmt(annotated.payload_B_per_packet, 2) +
+          " · 有效占比 (%) " +
+          fmt(annotated.payload_efficiency_pct, 2);
+      const warnings = [];
+      if (w.span_ms > w.duration * 250) warnings.push("快照跨度超过窗口的 25%，短任务的速率可能偏低。");
+      if (w.exit_code) warnings.push("被测程序退出码 " + w.exit_code + "。");
+      if (w.rows.some((r) => r.crc_error_sum || r.retry_req_sum))
+        warnings.push("检测到重试请求或 CRC 错误，详见协议与错误。");
+      el("alert").textContent = warnings.join(" ");
+      detailsPanel();
+    }
+    function detailsPanel() {
+      const w = windows[selected];
+      document
+        .querySelectorAll("[data-view]")
+        .forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+      const subset = w.rows.filter((r) => r.port.includes(el("filter").value.trim().toLowerCase()));
+      el("panels").innerHTML =
+        sides
+          .map((s) => {
+            const rows = subset.filter((r) => r.side === s);
+            return rows.length ? panel(s, rows) : "";
+          })
+          .join("") || "<p>没有匹配的端口。</p>";
+      el("note").textContent = "tx_net_Bps" in w.rows[0] ? " 扣基线值仅供参考，负值截为零。" : "";
+    }
+    el("timeline").onclick = (e) => {
+      const b = e.target.closest("button");
+      if (b) {
+        selectWindow(b.dataset.window);
+      }
+    };
+    el("detailTrend").ontoggle = timeline;
+    el("scope").onchange = timeline;
+    el("filter").oninput = el("sort").onchange = detailsPanel;
+    document.querySelectorAll("[data-view]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          view = b.dataset.view;
+          detailsPanel();
+        }),
+    );
+    timeline();
+    draw();
+  </script>
+</html>

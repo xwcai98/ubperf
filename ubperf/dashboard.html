@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ubperf · 互连流量</title>
+  <style>
+    :root {
+      --ink: #152e44;
+      --mid: #50677a;
+      --tx: #137bbd;
+      --rx: #008670;
+      --line: #dce5ed;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f2f6fa;
+      color: var(--ink);
+      font:
+        15px/1.55 "Segoe UI",
+        Arial,
+        "Microsoft YaHei",
+        "Droid Sans Fallback",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main,
+    header div {
+      max-width: 1250px;
+      margin: auto;
+      padding: 0 3%;
+    }
+    header {
+      background: #102a43;
+      color: white;
+    }
+    header div,
+    .row,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    header div {
+      padding-block: 17px;
+    }
+    strong {
+      font-size: 23px;
+    }
+    header span {
+      color: #b5cddd;
+    }
+    small,
+    footer {
+      font-size: 13px;
+      color: var(--mid);
+    }
+    .push {
+      margin-left: auto;
+    }
+    h1 {
+      font-size: 26px;
+      margin: 22px 0 12px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      border: 1px solid #c4d4e1;
+      background: white;
+      border-radius: 7px;
+      padding: 6px 12px;
+      color: var(--ink);
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover,
+    button.active {
+      color: white;
+      background: #125c91;
+      border-color: #125c91;
+    }
+    nav {
+      gap: 6px;
+      margin: 8px 0;
+    }
+    input {
+      width: 175px;
+    }
+    .warn {
+      border-left: 4px solid #df913b;
+      background: #fff2db;
+      padding: 9px 14px;
+      margin: 14px 0;
+      color: #784607;
+    }
+    .warn:empty {
+      display: none;
+    }
+    section {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      margin: 14px 0;
+      overflow: hidden;
+    }
+    section > .row {
+      padding: 14px 20px;
+    }
+    .table {
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      padding: 10px 14px;
+      border-top: 1px solid var(--line);
+    }
+    th {
+      background: #f7fafc;
+      font-weight: 500;
+      font-size: 13px;
+      color: var(--mid);
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+      padding-left: 20px;
+    }
+    tr:hover {
+      background: #f4faff;
+    }
+    code {
+      font-size: 14px;
+    }
+    .tx {
+      color: var(--tx);
+    }
+    .rx {
+      color: var(--rx);
+    }
+    .rate {
+      width: 27%;
+      min-width: 202px;
+    }
+    .track {
+      display: inline-block;
+      width: 45%;
+      height: 10px;
+      background: #edf2f7;
+      margin-right: 10px;
+      vertical-align: middle;
+      border-radius: 3px;
+      text-align: left;
+    }
+    .track i {
+      display: block;
+      height: 100%;
+      border-radius: 3px;
+      background: currentColor;
+    }
+    #timeline {
+      display: flex;
+      gap: 5px;
+      padding: 10px 20px;
+      overflow: auto;
+    }
+    #timeline button {
+      flex: 1;
+      min-width: 64px;
+      height: 75px;
+      position: relative;
+      background: #f2f6fa;
+      padding: 4px;
+      font-size: 12px;
+      border-color: transparent;
+    }
+    #timeline button.active,
+    #timeline button:hover {
+      border-color: #3c7699;
+      background: #e5f2fa;
+      color: var(--ink);
+    }
+    #timeline b {
+      display: inline-block;
+      width: 18%;
+      max-width: 28px;
+      vertical-align: bottom;
+      margin: 0 1px;
+    }
+    #timeline div {
+      height: 42px;
+      line-height: 42px;
+    }
+    [hidden] {display:none!important}
+    select {max-width:100%}
+    #explore {padding:16px;overflow:auto}
+    #explore .row {padding:0 0 12px}
+    #visual {min-width:0}
+    #explore .row {gap:8px}
+    #explore select {font-size:14px}
+    #legend {margin-left:auto}
+    .source {display:grid;grid-template-columns:220px 1fr;align-items:center;border-top:1px solid var(--line);padding:14px 0;gap:22px}
+    .summary {display:grid;gap:2px;padding-left:10px;border-left:3px solid #91bada}
+    .summary h2 {font-size:16px}
+    .summary small {font-weight:400;font-size:12px}
+    .summary strong {font-size:19px;overflow-wrap:anywhere}
+    .groups,.chips {display:flex;gap:12px 20px;flex-wrap:wrap}
+    .chips {gap:4px;margin-top:3px}
+    .cluster small {font-size:12px}
+    .heat {font-size:12px;padding:7px;min-width:32px;font-weight:600;border:none;border-radius:5px}
+    .heat:hover,.heat:focus-visible {outline:2px solid var(--ink);outline-offset:1px}
+    .heat:disabled {background:white;border:1px dashed #b7c8d5;color:#637487;cursor:default}
+    .matrices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(490px,100%),1fr));gap:14px}
+    .matrixWrap {overflow:auto}
+    .matrix {display:grid;gap:4px;align-items:center;text-align:center;font-size:12px}
+    .matrix b {position:sticky;left:0;background:white;padding:7px 0}
+    .matrix .heat {padding:10px 1px;font-size:12px}
+    .lanes {display:grid;gap:5px;align-items:center;overflow:auto;padding:3px;text-align:center}
+    .lanes button {padding:6px 10px;background:#f7fafc;border-color:#e0e8f0}
+    .lanes button.active,.lanes button:hover {border-color:var(--tx);background:#edf6fe}
+    .lanes span {display:grid;grid-template-columns:minmax(0,1fr) 117px;text-align:right;align-items:center;font-size:13px;font-weight:600;white-space:nowrap}
+    .lanes em {min-width:0;margin-right:6px}
+    .lanes i {display:block;height:7px;border-radius:2px;background:currentColor}
+    .lanes label {position:sticky;left:0;background:white;font-size:14px;font-weight:bold;text-align:left;padding:15px 0}
+    #inspect {display:block;margin-top:12px;min-height:22px;overflow-wrap:anywhere}
+    #explore table {font-size:14px}
+    #explore td b {padding:4px 6px;border-radius:5px}
+    .up {background:#e1f4ef;color:#006653}
+    .down {background:#fff1de;color:#8b480d}
+    @media (max-width:720px){
+      .source {grid-template-columns:1fr;gap:10px}
+      #legend {margin-left:0}
+      .groups {gap:8px 14px}
+      #modes button {font-size:14px;padding:6px 9px}
+    }
+    footer {
+      padding-bottom: 26px;
+    }
+    @media (max-width: 720px) {
+      .push {
+        margin-left: 0;
+      }
+      h1 {
+        font-size: 21px;
+      }
+      td,
+      th {
+        padding: 8px;
+      }
+      section > .row {
+        gap: 8px;
+      }
+    }
+  </style>
+  <header>
+    <div><strong>ubperf</strong><span>互连流量</span><span class="push">离线报告 · A5</span></div>
+  </header>
+  <main>
+    <div class="row">
+      <h1 id="title"></h1>
+      <div class="push" id="time"></div>
+    </div>
+    <div class="warn" id="alert" role="status"></div>
+    <nav id="modes">
+      <button data-mode="map">拓扑热力图</button>
+      <button data-mode="lanes">多源时间轴</button>
+      <button data-mode="matrix">NPU 端口矩阵</button>
+      <button data-mode="compare">实验对比</button>
+      <select id="window" class="push" aria-label="当前窗口"></select>
+    </nav>
+    <section id="explore">
+      <div class="row">
+        <select id="metric" aria-label="方向"><option value="peak">双向取峰值</option><option value="tx">TX</option><option value="rx">RX</option></select>
+        <select id="pciEvent" aria-label="PCIe 事件"></select>
+        <select id="linkEvent" aria-label="SLLC 事件"></select>
+        <select id="reference" aria-label="对比窗口"></select>
+        <select id="scale" aria-label="色阶"><option value="sqrt">平方根色阶</option><option value="log">对数色阶</option></select>
+        <select id="units" aria-label="矩阵数值"><option value="rate">实际速率</option><option value="pct">相对峰值</option></select>
+        <select id="compareSort" aria-label="对比排序"><option value="change">变化幅度优先</option><option value="delta">分源按速率差</option><option value="port">按测点名称</option></select>
+        <small id="legend"></small>
+      </div>
+      <div id="visual"></div><small id="inspect" aria-live="polite"></small>
+    </section>
+    <details id="detailTrend"><summary>单端点趋势</summary>
+    <section id="history">
+      <div class="row">
+        <h2>窗口趋势</h2>
+        <select id="scope" aria-label="趋势端点"></select
+        ><small>UB 业务字节 / PMU 原始增量 · 点击切换窗口</small><span class="push tx">■ TX 发送</span
+        ><span class="rx">■ RX 接收</span>
+      </div>
+      <div id="timeline"></div>
+    </section>
+    </details>
+    <p id="payload" hidden></p>
+    <nav>
+      <button data-view="traffic">业务流量</button><button data-view="packets">包长与控制</button
+      ><button data-view="protocol">协议与错误</button>
+      <input id="filter" class="push" placeholder="筛选端口，例如 1:1:7" aria-label="端口筛选" />
+      <select id="sort" aria-label="排序">
+        <option value="peak">峰值方向优先</option>
+        <option value="tx">TX 优先</option>
+        <option value="rx">RX 优先</option>
+        <option value="name">按端口编号</option>
+      </select>
+    </nav>
+    <div id="panels"></div>
+    <footer>
+      TX 和 RX 从各自端口观察，Host 与 NPU
+      可能记录同一笔传输，请勿跨端相加。业务字节包含封装和填充。速率按每个端口的实际读取间隔计算，使用十进制单位。<br />
+      “—”
+      表示计数器不可用或分母为零。包长为业务字节除以业务包数。控制占比为控制字节除以业务与控制字节之和。协议列按
+      TX / RX 展示，不与业务包数相加。<span id="note"></span>
+    </footer>
+  </main>
+  <script id="trace" type="application/json">
+    __WINDOWS__
+  </script>
+  <script>
+    const {windows, references} = JSON.parse(document.getElementById("trace").textContent);
+    const el = (id) => document.getElementById(id);
+    const sides = [...new Set(windows[0].rows.map((r) => r.side))].sort();
+    const fmt = (x, d = 0) =>
+      x == null
+        ? "—"
+        : x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+    const volume = (x) => {
+      if (x == null) return "—";
+      const k = Math.min(4, Math.floor(Math.log10(Math.max(1, x)) / 3));
+      return fmt(x / 1000 ** k, k ? 2 : 0) + " " + ["B", "KB", "MB", "GB", "TB"][k];
+    };
+    const sum = (rows, key) => rows.reduce((s, r) => s + r[key], 0);
+    let selected = 0,
+      view = "traffic";
+    const isPMU = (s) => s === "pcie" || s === "sllc";
+    const events = (r) => Object.keys(r).filter((k) => /^(tx|rx)_/.test(k) && !k.endsWith("_per_s"));
+    const hasUB = sides.some((s) => !isPMU(s));
+    document.querySelectorAll("[data-view], footer").forEach((e) => e.hidden = !hasUB);
+    for (const side of sides) {
+      if (!isPMU(side)) {
+        el("scope").add(new Option(side.toUpperCase(), side));
+        continue;
+      }
+      for (const r of windows[0].rows.filter((r) => r.side === side)) {
+        const families = new Set(events(r).map((k) => k.slice(3)));
+        for (const family of families)
+          el("scope").add(new Option(r.port + " · " + family, r.port + "/" + family));
+      }
+    }
+    function timeline() {
+      el("detailTrend").hidden = windows.length === 1;
+      if (!el("detailTrend").open) return;
+      const [scope, family] = el("scope").value.split("/");
+      const label = (x) => family ? fmt(x) : volume(x);
+      const series = windows.map((w) => {
+        if (family) {
+          const row = w.rows.find((r) => r.port === scope);
+          return [row["tx_" + family], row["rx_" + family]];
+        }
+        const rows = w.rows.filter((r) => r.side === el("scope").value);
+        return [sum(rows, "tx_business_bytes"), sum(rows, "rx_business_bytes")];
+      });
+      const peak = series.reduce((m, [x, y]) => Math.max(m, x || 0, y || 0), 1);
+      el("timeline").innerHTML = series
+        .map(
+          ([x, y], i) =>
+            `<button data-window="${i}" title="TX ${label(x)} / RX ${label(y)}" class="${i === selected ? "active" : ""}">
+     <div><b style="height:${(40 * (x || 0)) / peak}px;background:var(--tx)"></b><b style="height:${(40 * (y || 0)) / peak}px;background:var(--rx)"></b></div>#${i + 1}</button>`,
+        )
+        .join("");
+    }
+    function monitorPanel(side, rows) {
+      const keys = [...new Set(rows.flatMap(events))];
+      const sort = el("sort").value;
+      const score = (r) => Math.max(0, ...keys.filter((k) => sort === "peak" || k.startsWith(sort))
+        .map((k) => r[k + "_per_s"] || 0));
+      rows.sort((a, b) => sort === "name" ? a.port.localeCompare(b.port) : score(b) - score(a));
+      const peak = keys.map((key) => Math.max(1, ...rows.map((r) => r[key + "_per_s"] || 0)));
+      function cell(row, key, index) {
+        const rate = row[key + "_per_s"];
+        if (rate == null) return "<td>—</td>";
+        const net = row["net_" + key + "_per_s"];
+        return `<td class="${key.slice(0, 2)}"><b>${fmt(row[key])}</b>
+          <div><span class="track"><i style="width:${100 * rate / peak[index]}%"></i></span>${fmt(rate,1)}/s</div>
+          ${net == null ? "" : "<small>扣基线 " + fmt(net,1) + "/s</small>"}</td>`;
+      }
+      return `<section><div class="row"><h2>${side === "pcie" ? "PCIe" : "SLLC"}</h2>
+        <small>原始增量与每秒速率 · 每列独立缩放 · 不折算字节</small></div>
+        <div class="table"><table><thead><tr><th>PMU${side === "pcie" ? " @ BDF" : ""}</th>
+        ${keys.map(k => "<th>"+k+"</th>").join("")}</tr></thead><tbody>
+        ${rows.map(r => "<tr><td><code>"+r.port+"</code></td>"+keys.map((k,i)=>cell(r,k,i)).join("")+"</tr>").join("")}
+        </tbody></table></div></section>`;
+    }
+    function panel(side, rows) {
+      if (isPMU(side)) return monitorPanel(side, rows);
+      const score = (r) =>
+        el("sort").value === "peak" ? Math.max(r.tx_Bps, r.rx_Bps) : r[el("sort").value + "_Bps"];
+      rows.sort((a, b) =>
+        el("sort").value === "name"
+          ? a.port.localeCompare(b.port, "en", { numeric: true })
+          : score(b) - score(a),
+      );
+      const peak = rows.reduce((m, r) => Math.max(m, r.tx_Bps, r.rx_Bps), 1);
+      const bar = (x, c) =>
+        `<td class="rate ${c}"><span class="track"><i style="width:${(100 * x) / peak}%"></i></span>${volume(x)}/s</td>`;
+      const cell = (x) => `<td>${x}</td>`;
+      const pair = (r, k, d = 0) => cell(fmt(r["tx_" + k], d) + " / " + fmt(r["rx_" + k], d));
+      const net = "tx_net_Bps" in rows[0];
+      const headings = {
+        traffic: ["TX 速率", "RX 速率", "TX 业务量", "RX 业务量", "间隔 (s)"],
+        packets: ["业务包数", "平均包长 (B)", "控制包数", "控制占比 (%)"],
+        protocol: ["UB Memory", "UMOC CTPH", "UMOC NTPH", "重试请求", "重试 ACK", "CRC"],
+      };
+      if (net) headings.traffic.push("扣基线 TX / RX (B/s)");
+      function cells(r) {
+        if (view === "traffic")
+          return (
+            bar(r.tx_Bps, "tx") +
+            bar(r.rx_Bps, "rx") +
+            cell(volume(r.tx_business_bytes)) +
+            cell(volume(r.rx_business_bytes)) +
+            cell(fmt(r.tx_seconds, 3)) +
+            (net ? pair(r, "net_Bps") : "")
+          );
+        if (view === "packets")
+          return (
+            pair(r, "packets") +
+            pair(r, "mean_packet_B", 1) +
+            pair(r, "control_packets") +
+            pair(r, "control_pct", 2)
+          );
+        return (
+          pair(r, "mem") +
+          pair(r, "ctph") +
+          pair(r, "ntph") +
+          cell(fmt(r.retry_req_sum)) +
+          cell(fmt(r.retry_ack_sum)) +
+          cell(fmt(r.crc_error_sum))
+        );
+      }
+      return `<section><div class="row"><h2>${side.toUpperCase()}</h2>
+    <small>${rows.length} 个端口 · ${side === "host" ? "芯片 / Die / 端口" : "设备 / UB / 端口"}</small>
+    <b class="tx push">TX ${volume(sum(rows, "tx_business_bytes"))}</b>
+    <b class="rx">RX ${volume(sum(rows, "rx_business_bytes"))}</b></div>
+    <div class="table"><table><thead><tr><th>端口</th>${headings[view].map((h) => "<th>" + h + "</th>").join("")}</tr></thead>
+    <tbody>${rows.map((r) => "<tr><td><code>" + r.port + "</code></td>" + cells(r) + "</tr>").join("")}</tbody></table></div></section>`;
+    }
+    __VIEWS__
+    function draw() {
+      renderViews();
+      const w = windows[selected];
+      el("title").textContent = "采样窗口 " + (selected + 1) + " / " + windows.length;
+      el("time").textContent =
+        "窗口 " + fmt(w.duration, 4) + " s　最大快照跨度 " + fmt(w.span_ms, 1) + " ms";
+      const annotated = w.rows.find((r) => r.payload_bytes);
+      el("payload").hidden = !annotated;
+      if (annotated)
+        el("payload").textContent =
+          annotated.port +
+          " / " +
+          annotated.payload_direction.toUpperCase() +
+          " · 已知有效数据 " +
+          volume(annotated.payload_bytes) +
+          " · 平均载荷 (B/包) " +
+          fmt(annotated.payload_B_per_packet, 2) +
+          " · 有效占比 (%) " +
+          fmt(annotated.payload_efficiency_pct, 2);
+      const warnings = [];
+      if (w.span_ms > w.duration * 250) warnings.push("快照跨度超过窗口的 25%，短任务的速率可能偏低。");
+      if (w.exit_code) warnings.push("被测程序退出码 " + w.exit_code + "。");
+      if (w.rows.some((r) => r.crc_error_sum || r.retry_req_sum))
+        warnings.push("检测到重试请求或 CRC 错误，详见协议与错误。");
+      el("alert").textContent = warnings.join(" ");
+      detailsPanel();
+    }
+    function detailsPanel() {
+      const w = windows[selected];
+      document
+        .querySelectorAll("[data-view]")
+        .forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+      const subset = w.rows.filter((r) => r.port.includes(el("filter").value.trim().toLowerCase()));
+      el("panels").innerHTML =
+        sides
+          .map((s) => {
+            const rows = subset.filter((r) => r.side === s);
+            return rows.length ? panel(s, rows) : "";
+          })
+          .join("") || "<p>没有匹配的端口。</p>";
+      el("note").textContent = "tx_net_Bps" in w.rows[0] ? " 扣基线值仅供参考，负值截为零。" : "";
+    }
+    el("timeline").onclick = (e) => {
+      const b = e.target.closest("button");
+      if (b) {
+        selectWindow(b.dataset.window);
+      }
+    };
+    el("detailTrend").ontoggle = timeline;
+    el("scope").onchange = timeline;
+    el("filter").oninput = el("sort").onchange = detailsPanel;
+    document.querySelectorAll("[data-view]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          view = b.dataset.view;
+          detailsPanel();
+        }),
+    );
+    timeline();
+    draw();
+  </script>
+</html>
