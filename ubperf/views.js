@@ -5,7 +5,7 @@ const baselines = [];
 const mixed = hasUB && sides.some(isPMU);
 const hasFlows = !!inventory?.links?.length && windows.some((w) => w.flows?.length);
 const showOverview =
-  !countsOnly &&
+  !separateRuns &&
   !mixed &&
   windows.every((w) => w.paths?.length && (w.probe_bytes || w.paths.length <= 2));
 const canDraw = staticTopology || (hasUB && !!inventory?.links?.length);
@@ -16,14 +16,14 @@ let mode = showOverview ? "overview" : canDraw ? "physical" : "matrix";
 if (mixed && windows.length > 1) mode = "lanes";
 if (
   hasFlows &&
-  (countsOnly ||
+  (countsOnly(windows[0]) ||
     (!mixed && !showOverview && windows[0].flows[0]?.routes.some((r) => r.length > 1)) ||
     location.hash === "#flow")
 )
   mode = "flow";
 if (canDraw && location.hash === "#physical") mode = "physical";
-if (!countsOnly && !staticTopology && location.hash === "#matrix") mode = "matrix";
-if (!countsOnly && windows.length > 1 && location.hash === "#lanes") mode = "lanes";
+if (!countsOnly(windows[0]) && !staticTopology && location.hash === "#matrix") mode = "matrix";
+if (!separateRuns && windows.length > 1 && location.hash === "#lanes") mode = "lanes";
 function wiring() {
   el("inspect").textContent =
     "D = CPU Die，U = NPU UB 单元，P = 端口。灰线为已标定关联，未标定端口不补线。连线不表示中间跳数。";
@@ -199,7 +199,8 @@ function renderViews() {
     const v = b.dataset.mode;
     b.hidden =
       (v === "flow" && !hasFlows) ||
-      (countsOnly && !["physical", "flow"].includes(v)) ||
+      (separateRuns && ["compare", "lanes"].includes(v)) ||
+      (countsOnly(windows[selected]) && v === "matrix") ||
       (v === "physical" && !canDraw) ||
       (v === "overview" && !showOverview) ||
       (v === "lanes" && windows.length < 2) ||
@@ -235,6 +236,14 @@ function renderViews() {
 function selectWindow(i) {
   const previous = selected;
   selected = Number(i);
+  if (separateRuns && selected !== previous) {
+    chosenFlow = "";
+    focusDevice = null;
+    overlay = true;
+    showMesh = false;
+    el("filter").value = "";
+    mode = countsOnly(windows[selected]) ? "flow" : canDraw ? "physical" : "matrix";
+  }
   if (baselines[el("reference").selectedIndex] === windows[selected] && previous !== selected)
     el("reference").selectedIndex = baselines.indexOf(windows[previous]);
   timeline();
@@ -248,8 +257,18 @@ function selectWindow(i) {
       (strip.clientWidth - cell.offsetWidth) / 2;
   }
 }
-el("window").onchange = (e) => selectWindow(e.target.value);
+el("window").onchange = (e) => {
+  selectWindow(e.target.value);
+  if (separateRuns) location.hash = "scene-" + (selected + 1);
+};
+function openScene() {
+  const index = Number(location.hash.match(/^#scene-(\d+)$/)?.[1]) - 1;
+  if (!separateRuns || !windows[index]) return false;
+  selectWindow(index);
+  return true;
+}
 window.addEventListener("hashchange", () => {
+  if (openScene()) return;
   const next = location.hash.slice(1);
   const tab = [...document.querySelectorAll("[data-mode]")].find(
     (b) => b.dataset.mode === next && !b.hidden,

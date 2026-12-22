@@ -164,6 +164,22 @@ async function main() {
       await click(mode);
       assert(await p.evaluate(() => document.documentElement.scrollWidth <= 390), mode);
     }
+    const sample = pathToFileURL(path.join(root, "examples/report.html")).href;
+    await p.goto(sample + "#scene-3");
+    assert.match(await p.textContent("#visual svg"), /CPU 1/);
+    assert.match(await p.innerText("#visual"), /疑似中转 1 组/);
+    assert.equal(await p.locator('[data-mode="matrix"]').isVisible(), false);
+    await p.click("#reverseFlow");
+    await p.selectOption("#window", "1");
+    assert.equal(await p.inputValue("#flowPair"), "npu:0/npu:1");
+    assert.match(await p.innerText("#visual"), /疑似中转 6 组/);
+    assert.match(await p.textContent("#visual svg"), /TX 4,220 MiB/);
+    await p.selectOption("#window", "0");
+    assert.equal(await p.locator(".peer-link").count(), 2);
+    assert.equal(await p.locator('[data-mode="matrix"]').isVisible(), true);
+    assert.equal(await p.locator('[data-mode="lanes"]').isVisible(), false);
+    await p.click("#portDetails > summary");
+    assert.equal(await p.locator("#sort").isVisible(), true);
     assert.deepEqual(errors, []);
     console.log("Dashboard checks passed");
   } finally {

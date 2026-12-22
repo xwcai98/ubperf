@@ -398,7 +398,8 @@
     __PHYSICAL__
     const staticTopology = windows.length===0;
     if(staticTopology) windows.push({rows:[]});
-    const countsOnly = !staticTopology && windows.every(w=>w.span_ms==null) && windows.some(w=>w.flows?.length);
+    const countsOnly = w => w.span_ms == null && !!w.flows?.length;
+    const separateRuns = windows.some(countsOnly);
     const sides = [...new Set(windows.flatMap(w=>w.rows.map(r=>r.side)))].sort();
     const fmt = (x, d = 0) =>
       x == null
@@ -428,7 +429,7 @@
       }
     }
     function timeline() {
-      el("detailTrend").hidden = countsOnly || windows.length === 1;
+      el("detailTrend").hidden = separateRuns || windows.length === 1;
       if (!el("detailTrend").open) return;
       const [scope, family] = el("scope").value.split("/");
       const label = (x) => family ? fmt(x) : volume(x);
@@ -472,7 +473,7 @@
         </tbody></table></div></section>`;
     }
     function panel(side, rows) {
-      if(countsOnly) return `<table><thead><tr><th>端口</th><th>TX</th><th>RX</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.port}</td><td>${amount(r.tx_business_bytes)}</td><td>${amount(r.rx_business_bytes)}</td></tr>`).join("")}</tbody></table>`;
+      if(countsOnly(windows[selected])) return `<table><thead><tr><th>端口</th><th>TX</th><th>RX</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.port}</td><td>${amount(r.tx_business_bytes)}</td><td>${amount(r.rx_business_bytes)}</td></tr>`).join("")}</tbody></table>`;
       if (isPMU(side)) return monitorPanel(side, rows);
       const score = (r) =>
         el("sort").value === "peak" ? Math.max(r.tx_Bps, r.rx_Bps) : r[el("sort").value + "_Bps"];
@@ -535,12 +536,16 @@
         return;
       }
       const w = windows[selected];
-      el("title").textContent = "第 " + (selected+1)+" 次采集 · 共 "+windows.length+" 次";
+      el("title").textContent = w.caption?.split(" · ")[0] || "第 " + (selected+1)+" 次采集 · 共 "+windows.length+" 次";
       el("time").textContent =
         "窗口 " + fmt(w.duration, 4) + " s　最大快照跨度 " + fmt(w.span_ms, 1) + " ms";
-      if(countsOnly) {
+      if (separateRuns) {
+        document.querySelectorAll("[data-view],#sort,footer").forEach(x=>x.hidden=countsOnly(w));
+        el("portDetails").querySelector("summary").textContent = countsOnly(w)
+          ? "查看端口收发量" : "查看原始端口数据与协议统计";
+      }
+      if(countsOnly(w)) {
         el("time").textContent="负载 "+fmt(w.duration,4)+" s　历史计数 · 无端口读取时间戳";
-        document.querySelectorAll("[data-view],#sort,footer").forEach(x=>x.hidden=true);
       }
       const annotated = w.rows.find((r) => r.payload_bytes);
       el("payload").hidden = !annotated;
@@ -594,7 +599,9 @@
           detailsPanel();
         }),
     );
-    timeline();
-    draw();
+    if (!openScene()) {
+      timeline();
+      draw();
+    }
   </script>
 </html>
