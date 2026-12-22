@@ -9,7 +9,7 @@ from ubperf.metrics import analyze
 
 class PeerTraffic(unittest.TestCase):
     def test_one_and_two_destinations(self):
-        path = Path(__file__).resolve().parents[1] / "examples" / "peer.json"
+        path = Path(__file__).resolve().parent / "fixtures" / "peer.json"
         windows = analyze(json.loads(path.read_text()))
         self.assertEqual(len(windows), 2)
         for w, expected in zip(windows, [(4697620480, 0), (2348810240, 2348810240)]):

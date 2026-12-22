@@ -16,10 +16,10 @@ jobs:
       - run: python -m unittest discover -s tests
       - run: |
           python build.py
-          dist/ubperf report examples/aiv/fanout.json --topology examples/topology.json --html /tmp/app.html
+          dist/ubperf report tests/fixtures/aiv/fanout.json --topology tests/fixtures/topology.json --html /tmp/app.html
           python -m pip install .
           cd /tmp
-          ubperf topology "$GITHUB_WORKSPACE/examples/topology.json" --html installed.html
+          ubperf topology "$GITHUB_WORKSPACE/tests/fixtures/topology.json" --html installed.html
           test -s installed.html
   browser:
     runs-on: ubuntu-22.04

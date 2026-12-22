@@ -6,26 +6,26 @@
 |---|---|
 | 平台 | openEuler AArch64，8 × Ascend 950DT |
 | 软件 | Host 驱动 25.6.rc3.1，CANN 9.2.0，Python 3.11.6 |
-| 全量采集 | 18 个 Host UB 端口、144 个 NPU UB 端口、4 个 NVMe 控制器、16 个 SLLC 监测点 |
+| 早期采集范围 | 18 个 Host UB 端口、144 个 NPU UB 端口、4 个 NVMe 控制器、16 个 SLLC 监测点 |
 
 ## AIV 传输
 
-[六场景报告](examples/aiv/index.html) · [报告与原始计数](examples/aiv.zip)
+[双目标写入报告](examples/report.html)
 
-NPU 0 的 AIV 发起全部负载。每个方向执行 8 次，每次 128 MiB。下表单位为 MiB。TX 和 RX 均从 NPU 0 侧统计，双目标按两条目标链路求和。只计表中目标路径。
+NPU 0 的向量核（AIV）发起传输，每个方向执行 8 次，每次 128 MiB。表中单位为 MiB。TX、RX 取自 NPU 0 的目标端口，双目标写入时合计两个端口。
 
 | 场景与原始记录 | 应用数据 | NPU 0 TX | NPU 0 RX | 双向合计 |
 |---|---:|---:|---:|---:|
-| [读取 Host DRAM](examples/aiv/host-read.json) | 1024 | 80 | 1080 | 1160 |
-| [写入 Host DRAM](examples/aiv/host-write.json) | 1024 | 1120 | 40 | 1160 |
-| [同时读写 Host](examples/aiv/duplex.json) | 2048 | 1200 | 1120 | 2320 |
-| [读取 NPU 1 HBM](examples/aiv/peer-read.json) | 1024 | 80 | 1080 | 1160 |
-| [写入 NPU 1 HBM](examples/aiv/peer-write.json) | 1024 | 1120 | 40 | 1160 |
-| [写入 NPU 1、2](examples/aiv/fanout.json) | 1024 | 1120 | 40 | 1160 |
+| [读取 Host DRAM](tests/fixtures/aiv/host-read.json) | 1024 | 80 | 1080 | 1160 |
+| [写入 Host DRAM](tests/fixtures/aiv/host-write.json) | 1024 | 1120 | 40 | 1160 |
+| [同时读写 Host](tests/fixtures/aiv/duplex.json) | 2048 | 1200 | 1120 | 2320 |
+| [读取 NPU 1 HBM](tests/fixtures/aiv/peer-read.json) | 1024 | 80 | 1080 | 1160 |
+| [写入 NPU 1 HBM](tests/fixtures/aiv/peer-write.json) | 1024 | 1120 | 40 | 1160 |
+| [写入 NPU 1、2](tests/fixtures/aiv/fanout.json) | 1024 | 1120 | 40 | 1160 |
 
 - 单向使用 64 个 AIV。双向使用两组各 32 个 AIV，每组传输 1 GiB。双目标写入时每卡接收 512 MiB。
 - Host 场景中，负载绑定 CPU 288–383。Host 芯片 1 / Die 1 / P6 与 NPU 0 / UB1 / P0 的收发增量一致。卡间写入 NPU 1、2 分别使用 NPU 0 / UB1 的 P7、P6。
-- 六组报告均通过逐字节校验。首次远端 HBM 读取校验失败，表中使用重新初始化目标缓冲区后的复测值。失败原因未确定。
+- 首次读取远端 HBM 时，逐字节校验失败，原因未确定。重新初始化目标缓冲区后复测通过。表中仅列出校验通过的数据。
 - 业务流量包含封装和可能的背景流量。仅凭差额不能分解协议开销。双向合计反映流量，无法据此判断带宽增益。
 
 ## 端口发现
@@ -34,9 +34,9 @@ NPU 0 的 AIV 发起全部负载。每个方向执行 8 次，每次 128 MiB。�
 
 ## 端口配对
 
-[标定库](examples/topology.json) · [探测样本](examples/probe.json) · [通路报告](examples/paths.html)
+[标定库](tests/fixtures/topology.json) · [探测样本](tests/fixtures/probe.json)
 
-2026-12-21 首测时 NPU 3 有其他作业。2026-12-22 补测 NPU 3 的 7 对卡间端口和 1 对 Host 端口。现已覆盖 `npu-smi` 显示的 **28 对卡间连接和全部 8 张卡的 Host 配对**。每对均通过 512 MiB 和 1 GiB 两档校验。
+2026-12-21 首测时 NPU 3 有其他作业。2026-12-22 补测 NPU 3 的 7 对卡间端口和 1 对 Host 端口。现已覆盖 `npu-smi` 显示的 28 对卡间连接及 8 对 Host–NPU 连接。每对均通过 512 MiB 和 1 GiB 两档校验。
 
 批量实验使用外部 AIV 程序和同步 Host 传输。早期记录在原机补入机器标识后校验。随库探测程序另测 NPU 0 → 1 和 Host → NPU 0。一次 Host 负载的反向偏差为 2.13%，报告标为“两端计数偏差”。
 
@@ -48,7 +48,7 @@ NPU 0 的 AIV 发起全部负载。每个方向执行 8 次，每次 128 MiB。�
 
 ### Host 与 NPU
 
-[aclrtMemcpy 记录](examples/duplex.json) · [报告](examples/duplex.html)
+[aclrtMemcpy 记录](tests/fixtures/duplex.json)
 
 预热后每窗同步拷贝 16 × 64 MiB，先后交替执行 H2D、D2H。四轮逐字节校验通过。此实验各方向分时运行，与上表双向并发实验分开统计。
 
@@ -63,13 +63,13 @@ NPU 0 的 AIV 发起全部负载。每个方向执行 8 次，每次 128 MiB。�
 
 ### 卡间写入
 
-[AIV P2P 记录](examples/peer.json) · [报告](examples/peer.html)
+[AIV P2P 记录](tests/fixtures/peer.json)
 
 NPU 1 发送 32 × 128 MiB。单目标写入 NPU 2 时，P5 发送和接收均为 4480 MiB。双目标均分给 NPU 2、3 时，P5 和 P6 各为 2240 MiB。两轮均校验接收缓冲区。
 
 ### PCIe 与 SLLC
 
-[四源记录](examples/interconnect.json) · [报告](examples/interconnect.html)
+[四源记录](tests/fixtures/interconnect.json)
 
 4 个 NVMe 控制器共享 `hisi_pcie6_core2`。每盘 6 个事件触发分时复用，缩减到每盘 2 个事件后通过运行时间检查。
 
@@ -107,7 +107,7 @@ python3 -m unittest discover -s tests -v
 CHROMIUM_PATH=/path/to/chromium node tests/dashboard.cjs
 ```
 
-单元测试可离线运行。浏览器测试另需 Node.js、`playwright-core` 和 Chromium，覆盖八卡矩阵、端口筛选、通路、时间轴、跨文件对比和 390 像素窄屏布局。
+浏览器测试需要 Node.js 18+、`playwright-core` 和 Chromium。测试从 `tests/fixtures/` 读取数据，在临时目录生成报告。八卡矩阵布局测试使用扩展的模拟数据。
 
 核对采集与回放的一致性时，只选两端 UB。旧样本为 162 行，新清单为 170 行。
 

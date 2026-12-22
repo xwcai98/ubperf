@@ -7,3 +7,15 @@ dist/
 ubperf_dcmi.so
 ubperf-probe
 node_modules/
+
+# Generated reports and captures
+*.html
+!ubperf/dashboard.html
+!examples/report.html
+*.csv
+/reports/
+/samples/
+/*.json
+/examples/*.png
+/examples/*.zip
+/examples/**/*.json

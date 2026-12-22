@@ -17,7 +17,7 @@ from ubperf.paths import attach
 from ubperf.storage import stream_trace
 from ubperf.topology import load
 
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 
 class Workflow(unittest.TestCase):
@@ -54,7 +54,7 @@ class Workflow(unittest.TestCase):
             self.assertEqual(check.call_count, 2)
 
     def test_boundary_skew_and_gap_are_independent(self):
-        trace = json.loads((EXAMPLES / "interconnect.json").read_text())
+        trace = json.loads((FIXTURES / "interconnect.json").read_text())
         raw = trace["windows"][0]
         before = raw["before"]
         after = raw["after"]
@@ -65,7 +65,7 @@ class Workflow(unittest.TestCase):
             npu = sample[b]["stat"]
             times.append(abs((host["begin"] + host["end"]) / 2 - (npu["begin"] + npu["end"]) / 2))
         windows = analyze(trace)
-        attach(windows, load(EXAMPLES / "topology.json"))
+        attach(windows, load(FIXTURES / "topology.json"))
         self.assertTrue(windows[0]["wide_span"])
         flow = windows[0]["paths"][0]
         self.assertAlmostEqual(flow["skew_ms"], max(times) / 1e6)
@@ -86,12 +86,12 @@ class Workflow(unittest.TestCase):
 
     def test_report_and_offline_topology(self):
         trace = self.root / "test.json"
-        trace.write_bytes((EXAMPLES / "interconnect.json").read_bytes())
+        trace.write_bytes((FIXTURES / "interconnect.json").read_bytes())
         self.assertEqual(self.cli("report", trace, "--terminal-only"), 0)
         html = trace.with_suffix(".html")
         self.assertFalse(html.exists())
         self.assertEqual(self.cli("report", trace), 0)
         self.assertIn("function renderViews", html.read_text())
         self.assertEqual(self.cli("report", trace), 2)
-        self.assertEqual(self.cli("topology", EXAMPLES / "topology.json", "--html", html), 0)
+        self.assertEqual(self.cli("topology", FIXTURES / "topology.json", "--html", html), 0)
         self.assertIn("function physicalView", html.read_text())

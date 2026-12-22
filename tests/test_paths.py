@@ -12,7 +12,7 @@ from ubperf.dcmi import DcmiReader
 from ubperf.metrics import analyze
 from ubperf.paths import attach, match
 
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 
 def point(name, tx, rx):
@@ -21,8 +21,8 @@ def point(name, tx, rx):
 
 class Paths(unittest.TestCase):
     def setUp(self):
-        self.trace = json.loads((EXAMPLES / "probe.json").read_text())
-        self.base = dict(topology.load(EXAMPLES / "topology.json"), links=[])
+        self.trace = json.loads((FIXTURES / "probe.json").read_text())
+        self.base = dict(topology.load(FIXTURES / "topology.json"), links=[])
 
     def test_unequal_port_numbers(self):
         data = calibrate(self.base, self.trace)

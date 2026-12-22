@@ -16,7 +16,7 @@ from ubperf.output import export_csv
 
 class PMUTest(unittest.TestCase):
     def setUp(self):
-        path = Path(__file__).resolve().parents[1] / "examples/interconnect.json"
+        path = Path(__file__).resolve().parent / "fixtures/interconnect.json"
         self.trace = json.loads(path.read_text())
         self.name = "hisi_pcie6_core2@0000:a4:00.0"
 

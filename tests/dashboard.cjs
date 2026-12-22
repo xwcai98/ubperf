@@ -10,36 +10,33 @@ const { execFileSync } = require("node:child_process");
 async function main() {
   const root = path.resolve(__dirname, "..");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ubperf-"));
-  const report = path.join(tmp, "mixed.html");
+  const fixtures = path.join(root, "tests/fixtures");
+  function generate(name, ...args) {
+    const file = path.join(tmp, name + ".html");
+    execFileSync("python3", ["-m", "ubperf", ...args, "--html", file], { cwd: root });
+    return pathToFileURL(file).href;
+  }
   let browser;
   try {
-    execFileSync(
-      "python3",
-      [
-        "-m",
-        "ubperf",
-        "report",
-        "examples/interconnect.json",
-        "--compare",
-        "examples/peer.json",
-        "--html",
-        report,
-      ],
-      { cwd: root },
+    const mixed = path.join(fixtures, "interconnect.json");
+    const report = generate(
+      "mixed",
+      "report",
+      mixed,
+      "--compare",
+      path.join(fixtures, "peer.json"),
     );
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
     const p = await browser.newPage({ viewport: { width: 1440, height: 980 } });
     const errors = [];
     p.on("pageerror", (e) => errors.push(String(e)));
     const click = (mode) => p.click('[data-mode="' + mode + '"]');
-    const topology = "examples/topology.json";
+    const topology = path.join(fixtures, "topology.json");
     for (const args of [
       ["topo", "show", topology],
-      ["report", "examples/aiv/fanout.json", "--topology", topology],
+      ["report", "tests/fixtures/aiv/fanout.json", "--topology", topology],
     ]) {
-      const file = path.join(tmp, "physical.html");
-      execFileSync("python3", ["-m", "ubperf", ...args, "--html", file], { cwd: root });
-      await p.goto(pathToFileURL(file).href);
+      await p.goto(generate(args[0], ...args));
       assert.equal(await p.locator(".hw").count(), 10);
       assert.equal(await p.locator('[data-mode="lanes"]').isVisible(), false);
       assert.equal(await p.locator('[data-mode="map"],[data-mode="paths"]').count(), 0);
@@ -88,17 +85,34 @@ async function main() {
       ];
     });
     assert.deepEqual(layout, [20, 4, 1, true, true]);
-    await p.goto(pathToFileURL(path.join(root, "examples/full.html")).href);
+    // Expand one real window to exercise the full grid, including unequal unit sizes.
+    const grid = JSON.parse(fs.readFileSync(mixed, "utf8"));
+    grid.windows = grid.windows.slice(0, 1);
+    const inventory = JSON.parse(fs.readFileSync(topology, "utf8"));
+    for (const snapshot of [grid.windows[0].before, grid.windows[0].after]) {
+      for (const port of Object.keys(inventory.ports)) {
+        const [kind, , , number] = port.split(":");
+        const src = kind === "npu" ? "npu:0:0:0" : "host:1:1:7";
+        const sample = structuredClone(snapshot[src]);
+        for (const layer of Object.values(sample)) layer.values.port_id = Number(number);
+        snapshot[port] = sample;
+      }
+    }
+    const gridFile = path.join(tmp, "grid.json");
+    fs.writeFileSync(gridFile, JSON.stringify(grid));
+    await p.goto(generate("grid", "report", gridFile));
     await click("matrix");
     assert.equal(await p.locator(".source").count(), 4);
-    assert.equal(await p.locator(".heat").count(), 182);
-    assert.equal(await p.locator(".matrix .heat").count(), 144);
+    assert.equal(await p.locator(".heat").count(), Object.keys(grid.windows[0].before).length);
+    assert.equal(await p.locator(".matrix .heat").count(), 152);
     await p.selectOption("#units", "pct");
     assert.match(await p.locator(".heat").first().innerText(), /%/);
     await p.selectOption("#scale", "log");
-    await p.click('[data-port="npu:7:1:8"]');
+    await p.click('[data-port="npu:7:1:9"]');
     assert.equal(await p.locator("#panels tbody tr").count(), 1);
-    await p.goto(pathToFileURL(path.join(root, "examples/paths.html")).href);
+    await p.goto(
+      generate("paths", "report", path.join(fixtures, "probe.json"), "--topology", topology),
+    );
     assert.match(await p.locator(".reading").innerText(), /512 MiB/);
     assert.match(await p.locator(".reading").innerText(), /48 MiB/);
     await p.selectOption("#window", "1");
@@ -112,14 +126,14 @@ async function main() {
     assert.match(await p.locator(".pairs tbody").innerText(), /[0-9.]+ ms/);
     await p.locator(".pairs button").first().click();
     assert.equal(await p.locator("#panels tbody tr").count(), 1);
-    await p.goto(pathToFileURL(path.join(root, "examples/interconnect.html")).href);
+    await p.goto(generate("interconnect", "report", mixed, "--topology", topology));
     assert.equal(await p.locator(".lanes").count(), 1);
     await click("physical");
     assert.equal(await p.locator(".hw").count(), 10);
     assert.match(await p.innerText("#visual"), /采集 2 个 UB 端口/);
     assert.match(await p.innerText("#alert"), /25%/);
     assert.equal(await p.locator(".pairs[open] .mismatch").count(), 2);
-    await p.goto(pathToFileURL(report).href);
+    await p.goto(report);
     assert.equal(await p.locator('[data-mode="physical"]').isVisible(), false);
     await click("lanes");
     await p.click('[data-index="2"]');

@@ -20,13 +20,13 @@ from ubperf.cli import main, parser
 from ubperf.metrics import analyze
 from ubperf.output import save
 
-ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
 HOST = "host:1:1:7"
 NPU = "npu:0:0:0"
 
 
 def example():
-    return json.loads((ROOT / "examples/duplex.json").read_text())
+    return json.loads((FIXTURES / "duplex.json").read_text())
 
 
 def sample(n):

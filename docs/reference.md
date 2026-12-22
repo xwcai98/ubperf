@@ -2,13 +2,13 @@
 
 [README](../README.md) · [端口标定](topology.md) · [实测记录](../VALIDATION.md)
 
-本文使用仓库根目录下的 `./dist/ubperf`。执行 `python3 build.py` 生成该文件。也可用 `python3 -m ubperf` 直接运行，或执行 `python3 -m pip install .` 安装。
+在仓库根目录执行 `python3 build.py` 生成 `./dist/ubperf`。也可用 `python3 -m pip install .` 安装。
 
 ## 命令
 
 | 命令 | 行为 |
 |---|---|
-| `doctor` | 按源检查实际读取权限。可用 `--source host npu` 限定范围，任一失败返回 2 |
+| `doctor` | Host 和 NPU 各试读一个端口。PCIe 和 SLLC 逐项试读所选事件。任一失败返回 2 |
 | `topology [文件]` | 指定文件时离线显示。省略文件时现场发现设备。可加 `--html topology.html` |
 | `list` | 枚举所选端口和性能监测单元（PMU） |
 | `stat` / `trace` | 测量一个窗口。指定 `--duration 秒数` 或 `-- 程序 参数`，默认等待 1 秒 |
@@ -19,23 +19,24 @@
 
 ```bash
 sudo -v
+./dist/ubperf doctor --source host npu
 ./dist/ubperf stat --target host:1:1:7 --target npu:0:0:0 \
   --baseline 2 -o copy.json -- ./benchmark
 
 ./dist/ubperf record --npu 1,2,3 --unit 1 --port 5,6 \
   --interval 2 --count 6 -o p2p.json
 
-./dist/ubperf report examples/aiv/host-read.json \
-  --compare examples/aiv/host-write.json --html compare.html
+./dist/ubperf report current.json \
+  --compare baseline.json --html compare.html
 ```
 
 `stat` 返回被测程序退出码。工具错误返回 2，Ctrl+C 返回 130。
 
-`top` 和 `record` 使用 `-o` 时逐窗写入同目录临时文件。正常结束、Ctrl+C 或采集报错时，已写完的窗口以原子替换方式发布到指定路径。强制终止或断电不保证恢复。只记录 JSON 时内存中保留最新窗口。导出 HTML / CSV 或回放时需要容纳整段记录。
+## 文件与内存
 
-`report run.json` 自动生成 `run.html`。默认路径已存在时会报错。显式指定 `--html` 或 `--csv` 时仅写指定文件，允许替换同名输出。`--terminal-only` 只输出到终端。
-
-`doctor` 在 Host 和 NPU 各试读一个端口，对 PCIe 和 SLLC 尝试打开并读取全部选中事件。自检不运行探测负载，不保证后续每个窗口都可用。
+- `report run.json` 生成 `run.html`。同名文件已存在时，显式指定 `--html` 可覆盖。只看终端用 `--terminal-only`。
+- `top` 和 `record` 指定 `-o` 后逐窗写入临时文件。正常结束、Ctrl+C 或采集失败时，已写完的窗口会替换目标文件。断电或强制终止可能丢失记录。
+- 长时间采集建议只写 JSON，内存中仅保留最新窗口。回放、导出 HTML 或 CSV 需要加载全部窗口。
 
 ## 选择数据源
 
@@ -54,9 +55,9 @@ sudo -v
 
 `--target` 可重复，跳过 UB 枚举，不能与其他 UB 选择参数混用。`--target` 和 `--pair` 均可追加 `--pcie`、`--sllc`。单独使用 `--pcie` 或 `--sllc` 时默认选择该类全部目标。
 
-### 权限与依赖
+## 权限与依赖
 
-- **Host UB** 使用 `ubctl ls` 枚举，保留 down 端口。非 root 进程通过 `sudo -n ubctl` 查询。先在同一交互终端执行 `sudo -v`。
+- **Host UB** 使用 `ubctl ls` 枚举，保留 DOWN 端口。非 root 进程通过 `sudo -n ubctl` 查询。先在同一交互终端执行 `sudo -v`。
 - **NPU UB** 默认调用 `hccn_tool`。设备号来自 `/dev/davinciN`。用 `hccn_tool -g -link` 逐卡查询 UB 单元和端口，保留 DOWN 端口。指定 `--topology` 时复用本机清单。指定 `--target` 时直接读取目标端口。
 - **PCIe / SLLC** 需要 Linux AArch64、兼容的 HiSilicon sysfs 事件和系统级 perf 权限。工具直接调用 `perf_event_open`，无需安装 perf 命令。
 
@@ -84,7 +85,7 @@ sh native/build.sh
 | 指标 | 计算方式 |
 |---|---|
 | 快照跨度 | 同一快照最晚读完时间减最早开始时间。报告取前后两次较大值，超过窗口时长的 25% 时提示 |
-| 边界时差 | 起止两次快照分别计算两个 UB 端口读取中点的时间差，取绝对值较大者。不同于整批快照跨度 |
+| 边界时差 | 起止两次快照分别计算两个 UB 端口读取中点的时间差，取绝对值较大者。单位为 ms |
 | 两端计数偏差 | 同方向 TX 与 RX 的差值绝对值除以较大值。超过 2% 时提示，不能据此判定丢包 |
 | UB 业务字节 | 业务 Flit 增量 × 20 B |
 | UB 速率 | 业务字节 ÷ 该端口前后两次读取中点的时间差 |
@@ -101,12 +102,14 @@ sh native/build.sh
 
 ## 报告
 
+[示例报告](../examples/report.html) 可离线打开。
+
 | 视图 | 读数规则 |
 |---|---|
-| [物理拓扑](../examples/paths.png) | 展开「两端计数核对」查看每个方向的 TX、RX 和偏差。偏差超过 2% 时自动展开。见[端口标定](topology.md) |
-| [端口热力图](../examples/matrix.png) | 显示每个已采集测点。按数据源独立着色。百分比相对当前窗口同源峰值，不代表链路利用率 |
-| [时间轴](../examples/timeline.png) | 仅在有多个窗口时显示。每列对应一次采样。每行 TX、RX 共用刻度，峰值可能来自不同测点 |
-| [实验对比](../examples/compare.png) | A 为参考窗口，B 为主记录当前窗口。按同一测点、方向和事件比较原始速率 |
+| 物理拓扑 | 展开「两端计数核对」查看每个方向的 TX、RX 和偏差。偏差超过 2% 时自动展开。见[端口标定](topology.md) |
+| 端口热力图 | 显示每个已采集测点。按数据源独立着色。百分比相对当前窗口同源峰值，不代表链路利用率 |
+| 时间轴 | 仅在有多个窗口时显示。每列对应一次采样。每行 TX、RX 共用刻度，峰值可能来自不同测点 |
+| 实验对比 | A 为参考窗口，B 为主记录当前窗口。按同一测点、方向和事件比较原始速率 |
 
 `--compare` 可重复，只影响 HTML。终端和 CSV 仅展示主记录。HTML 内嵌所有输入数据，无需网络。
 

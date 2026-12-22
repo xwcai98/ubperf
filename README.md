@@ -1,26 +1,22 @@
 # ubperf
 
-Ascend 950DT 互连流量分析工具。采集 CPU / NPU 的 UB 端口、PCIe 和 SLLC 计数器，生成离线拓扑图、HTML 报告和 CSV。
+采集 Ascend 950DT 的 CPU 和 NPU 互连端口计数，以及 PCIe、SLLC 性能事件。支持终端监测、JSON 记录、CSV 导出和离线 HTML 报告。
 
-[物理拓扑](examples/physical.html) · [流量拓扑](examples/aiv/fanout.html#physical) · [AIV 六场景](examples/aiv/index.html) · [命令参考](docs/reference.md) · [端口标定](docs/topology.md) · [实测记录](VALIDATION.md)
+[示例报告](examples/report.html) · [命令与指标](docs/reference.md) · [UB 端口标定](docs/topology.md) · [实测数据](VALIDATION.md)
 
-![CPU 与 NPU 端口拓扑](examples/physical.png)
+## 采集
 
-## 快速开始
-
-Python 3.8+。在仓库根目录运行，浏览器打开 `report.html`。
+需要 Python 3.8+。在 A5 主机上采集 NPU 0 的 5 秒流量。
 
 ```bash
 python3 build.py
-./dist/ubperf report examples/aiv/fanout.json --topology examples/topology.json --html report.html
-```
-
-## A5 实机
-
-```bash
 ./dist/ubperf doctor --source npu
 ./dist/ubperf stat --npu 0 --duration 5 -o run.json
 ./dist/ubperf report run.json
 ```
 
-默认生成 `run.html`。在线采集使用目标机的工具和驱动。示例标定库仅供离线回放。
+用浏览器打开 `run.html`。采集 CPU 端口需要 `ubctl` 权限。显示 CPU 与 NPU 的连接需要[本机标定库](docs/topology.md)。
+
+## 离线查看
+
+下载 [report.html](examples/report.html) 后用浏览器打开。示例中，NPU 0 向 NPU 1 和 NPU 2 各写入 512 MiB。每条链路的发送计数为 560 MiB，包含应用数据以外的流量。
