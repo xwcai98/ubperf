@@ -78,6 +78,26 @@ function monitorPanel(side, rows) {
     ${rows.map(r => "<tr><td><code>"+r.port+"</code></td>"+keys.map((k,i)=>cell(r,k,i)).join("")+"</tr>").join("")}
     </tbody></table></div></section>`;
 }
+// Protocol counters are directional packet counts, never shares of DL bytes.
+function protocol(row, direction) {
+  const [mem, ctph, ntph] = ["mem", "ctph", "ntph"].map(k => row?.[direction + "_" + k]);
+  const labels = [];
+  if (ctph > 0 || ntph > 0) labels.push("URMA");
+  if (mem > 0) labels.push("UBMEM");
+  const measured = [mem, ctph, ntph].some(n => n != null);
+  const label = labels.join(" + ") || (measured ? "未知" : "未采集");
+  const detail = measured
+    ? label + "（包数：UBMEM " + fmt(mem, 0) + "，URMA CTPH " + fmt(ctph, 0) + "，NTPH " + fmt(ntph, 0) + "）"
+    : "协议未采集";
+  return {label, detail};
+}
+function portProtocol(row) {
+  return "TX " + protocol(row, "tx").detail + " · RX " + protocol(row, "rx").detail;
+}
+function pathProtocol(rows, f) {
+  const tx = protocol(rows.get(f.source), "tx"), rx = protocol(rows.get(f.target), "rx");
+  return tx.label === rx.label ? tx.label : "TX " + tx.label + " / RX " + rx.label;
+}
 function panel(side, rows) {
   if(countsOnly(windows[selected])) return `<table><thead><tr><th>端口</th><th>TX</th><th>RX</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.port}</td><td>${amount(r.tx_business_bytes)}</td><td>${amount(r.rx_business_bytes)}</td></tr>`).join("")}</tbody></table>`;
   if (isPMU(side)) return monitorPanel(side, rows);
@@ -97,7 +117,7 @@ function panel(side, rows) {
   const headings = {
     traffic: ["TX 速率", "RX 速率", "TX 业务量", "RX 业务量", "间隔 (s)"],
     packets: ["业务包数", "平均包长 (B)", "控制包数", "控制占比 (%)"],
-    protocol: ["UB Memory", "UMOC CTPH", "UMOC NTPH", "重试请求", "重试 ACK", "CRC"],
+    protocol: ["协议 TX / RX", "UBMEM 包数", "URMA CTPH 包数", "URMA NTPH 包数", "重试请求", "重试 ACK", "CRC"],
   };
   if (net) headings.traffic.push("扣基线 TX / RX (B/s)");
   function cells(r) {
@@ -118,6 +138,7 @@ function panel(side, rows) {
         pair(r, "control_pct", 2)
       );
     return (
+      cell(protocol(r, "tx").label + " / " + protocol(r, "rx").label) +
       pair(r, "mem") +
       pair(r, "ctph") +
       pair(r, "ntph") +
@@ -134,6 +155,44 @@ function panel(side, rows) {
 <tbody>${rows.map((r) => "<tr><td><code>" + r.port + "</code></td>" + cells(r) + "</tr>").join("")}</tbody></table></div></section>`;
 }
 __VIEWS__
+function showWorkload(w) {
+  const box = el("workload"), n = w.nds;
+  box.hidden = !n && !w.aiv_write;
+  box.replaceChildren();
+  function item(label, value, note) {
+    const part = document.createElement("div");
+    for (const [tag, content] of [["small", label], ["b", value], ["small", note]]) {
+      const line = document.createElement(tag);
+      line.textContent = content;
+      part.append(line);
+    }
+    box.append(part);
+  }
+  if (w.aiv_write) {
+    const {npu, date} = w.aiv_write;
+    item("Server · " + date + " 实测", "AIV 写入 Host · 1 GiB", "对照同一窗口内两个端口的发送计数");
+    for (const unit of [1, 0]) {
+      const r = w.rows.find(row => row.port === "npu:" + npu + ":" + unit + ":0");
+      if (!r) continue;
+      item("NPU " + npu + " · UB" + unit + " P0 · TX", amount(r.tx_business_bytes) + " · " + protocol(r, "tx").label,
+        "UBMEM " + fmt(r.tx_mem) + " 包 · URMA CTPH " + fmt(r.tx_ctph) + " 包");
+    }
+    return;
+  }
+  if (!n) return;
+  const read = n.operation === "read";
+  const target = inventory.nvme[n.nvme].at(-1);
+  const pmu = w.rows.find(r => r.side === "pcie" && r.port.endsWith("@" + target));
+  const event = read ? "rx_mwr_flux" : "tx_cpl_flux";
+  const throughput = n.total_bytes / 2 ** 30 * 1000 / n.total_ms;
+  const npu = "NPU " + n.npu, host = "Host 缓冲区";
+  const route = (read ? [n.nvme, host, npu] : [npu, host, n.nvme]).join(" → ");
+  item("NDS · " + (read ? "冷读" : "写入"), route, read ? "读前已检查文件页缓存" : "计时不含 fdatasync，吞吐不代表落盘速度");
+  item("应用吞吐 · " + fmt(n.total_ms, 2) + " ms", fmt(throughput, 2) + " GiB/s",
+    n.requests + " × " + amount(n.request_bytes) + " · 深度 " + n.depth + " · 校验通过");
+  item(n.nvme + " · PCIe 事件", event + "  " + fmt(pmu?.[event], 0), "原始增量，不能折算为文件字节数");
+}
+
 function draw() {
   renderViews();
   if(staticTopology) {
@@ -142,6 +201,7 @@ function draw() {
     return;
   }
   const w = windows[selected];
+  showWorkload(w);
   el("title").textContent = w.caption?.split(" · ")[0] || "第 " + (selected+1)+" 次采集 · 共 "+windows.length+" 次";
   el("time").textContent =
     "窗口 " + fmt(w.duration, 4) + " s　最大快照跨度 " + fmt(w.span_ms, 1) + " ms";
@@ -205,7 +265,7 @@ document.querySelectorAll("[data-view]").forEach(
       detailsPanel();
     }),
 );
-if (!openScene()) {
+if (!openScene(true)) {
   timeline();
   draw();
 }

@@ -28,6 +28,23 @@ def generate():
         (window,) = analyze(trace)
         window.update(caption=caption, scene=view)
         windows.append(window)
+    trace = json.loads((data / "nds.json").read_text(encoding="utf-8"))
+    for raw, window in zip(trace["windows"], analyze(trace)):
+        op = raw["nds"]
+        action = {"read": "读", "write": "写"}[op["operation"]]
+        if op["validation"] != "PASS" or op["total_bytes"] != op["requests"] * op["request_bytes"]:
+            raise ValueError("invalid NDS benchmark result")
+        caption = f"NDS 异步{action} · {op['nvme']} · NPU {op['npu']} · {op['total_bytes'] / 2**30:g} GiB"
+        window.update(caption=caption, scene="flow", nds=op)
+        windows.append(window)
+    trace = json.loads((data / "aiv/host-write.json").read_text(encoding="utf-8"))
+    (window,) = analyze(trace)
+    window.update(
+        caption="AIV 写入 Host · NPU 0 · 128 MiB × 8",
+        scene="flow",
+        aiv_write=dict(npu=0, date=trace["created"][:10]),
+    )
+    windows.append(window)
     attach(windows, topology)
     html(HERE / "report.html", windows, topology=topology)
 

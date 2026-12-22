@@ -2,7 +2,7 @@
 
 [README](../README.md) · [指标说明](metrics.md) · [端口标定](topology.md) · [实测记录](validation.md)
 
-在仓库根目录执行 `python3 build.py` 生成 `./dist/ubperf`。也可用 `python3 -m pip install .` 安装。
+首次使用请先按[快速开始](../README.md#构建与自检)配置 `ubperf`。
 
 ## 命令
 
@@ -17,7 +17,7 @@
 | `report` | 离线重算 JSON。终端显示末窗，HTML 和 CSV 包含全部窗口 |
 | `topo` | 发现设备、运行探测负载、生成或查看标定库 |
 
-查看子命令支持的完整参数可运行 `./dist/ubperf stat --help` 或 `./dist/ubperf topo probe --help`。常用命令组合见[使用指南](usage.md)。
+查看子命令支持的完整参数可运行 `ubperf stat --help` 或 `ubperf topo probe --help`。常用命令组合见[使用指南](usage.md)。
 
 `doctor --source host npu` 用空格分隔数据源。`list`、`stat`、`top` 和 `record` 使用逗号，例如 `stat --source host,npu`。
 
@@ -51,6 +51,7 @@
 | 无选择参数 | 全部 Host 和 NPU UB 端口 |
 | `-a` / `--all` | 两端 UB、全部本地 NVMe 控制器和 SLLC 监测点 |
 | `--source pcie,sllc` | 只采指定类别。可选 `host,npu,pcie,sllc` |
+| `--host-nl` | 采集 Host 端口的 [URMA 和 UBMEM 包数](metrics.md#urma-和-ubmem)。读取可能影响其他采集器 |
 | `--host 0,1` / `--npu 0,3` | Host 芯片或 NPU 设备。支持逗号列表和 `all` |
 | `--unit 1 --port 5,6` | 同时过滤已选两端的 Die 或 UB 单元及端口 |
 | `--target host:1:1:7` | `host:芯片:Die:端口` |
@@ -78,7 +79,7 @@ CLI 按设备缓存 NPU 端口及链路状态 300 秒，重启后失效。缓存
 
 ```bash
 sh native/build.sh
-./dist/ubperf top --npu all --dcmi ./ubperf_dcmi.so --count 5
+ubperf top --npu all --dcmi ./ubperf_dcmi.so --count 5
 ```
 
 `--workers` 范围 1–32，默认 6，DCMI 默认 8，启用 `--dcmi-by-unit` 后默认 16。Host 命令串行执行。累计计数读取遇到 DCMI 状态 `-8005`、`ubctl` 退出码 5 或 `hccn_tool` 退出码 242 时最多重试两次。重试写入标准错误，成功样本记录 `retries`。Host NL 读数不重试。
@@ -92,13 +93,13 @@ sh native/build.sh
 | 查未知流量 | `--npu all` | 152 个 NPU 端口 |
 | 缩短全量扫描 | `--npu all --dcmi-by-unit` | 152 个 NPU 端口，UB0 和 UB1 可并发 |
 | 观察已标定卡间连接 | `--npu all --linked` | 28 对，56 个端口 |
-| 观察已标定的 Host 和卡间连接 | `--linked` | 36 对，72 个端口 |
+| 观察已标定的 Host 和卡间连接 | `--linked` | 44 对，88 个端口 |
 
 ```bash
 export UBPERF_DCMI="$PWD/ubperf_dcmi.so"
-./dist/ubperf record --topology samples/calibrated.json --npu all --dcmi-by-unit \
+ubperf record --topology samples/calibrated.json --npu all --dcmi-by-unit \
   --interval 1 --count 5 -o samples/full.json
-./dist/ubperf top --topology samples/calibrated.json --npu all --linked
+ubperf top --topology samples/calibrated.json --npu all --linked
 ```
 
 - `--linked` 需要 `--topology`，不能与 `--all`、`--pair` 或 `--target` 同用。筛选后没有完整端口对时返回错误。未标定路径即使有流量也会被排除。

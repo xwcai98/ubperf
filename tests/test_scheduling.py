@@ -81,7 +81,8 @@ class Scheduling(unittest.TestCase):
         trace = run("--linked", "--npu", "0,5")
         self.assertEqual(set(trace["windows"][0]["before"]), {A, B})
         self.assertEqual(trace["scheduled_pairs"], 1)
-        self.assertEqual(len(run("--linked")["windows"][0]["before"]), 72)
+        linked = {link[key] for link in data["links"] for key in ("a", "b")}
+        self.assertEqual(set(run("--linked")["windows"][0]["before"]), linked)
         self.assertEqual(len(run("--npu", "all")["windows"][0]["before"]), 152)
         for options in (["--npu", "0"], ["--all"], ["--target", A], ["--pair", "npu:0,npu:5"]):
             with self.assertRaises(ValueError):

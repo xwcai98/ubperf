@@ -8,12 +8,12 @@
 
 ## NPU 自检通过，为什么采集时还报权限错误？
 
-`doctor --source npu` 只试读 NPU。直接运行 `stat` 默认还会查询 Host 端口。只看 NPU 0 时用 `stat --npu 0`。需要 Host 数据时，在同一终端先运行 `sudo -v`，再用 `./dist/ubperf doctor --source host npu` 分别检查。
+`ubperf doctor --source npu` 只试读 NPU。直接运行 `stat` 默认还会查询 Host 端口。只看 NPU 0 时用 `ubperf stat --npu 0`。需要 Host 数据时，在同一终端先运行 `sudo -v`，再用 `ubperf doctor --source host npu` 分别检查。
 
 ## 报告里没有拓扑连线，怎么查？
 
 1. 先确认采集范围包含链路两端。只采 NPU 时无法核对 CPU 端口的收发量。
-2. 用 `./dist/ubperf topo show samples/calibrated.json` 查看标定库。`topo discover` 只生成设备清单，端口配对需要[探测和标定](topology.md)。
+2. 用 `ubperf topo show samples/calibrated.json` 查看标定库。`topo discover` 只生成设备清单，端口配对需要[探测和标定](topology.md)。
 3. 已有配对但没有流量箭头时，查看两个端口的原始计数。两端增量都为零时，报告不画箭头。
 
 ## 为什么换了拷贝方式，原先的端口就没有流量了？

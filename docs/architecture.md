@@ -38,7 +38,7 @@ flowchart LR
 | 位置 | 用途 |
 |---|---|
 | `ubperf/web/index.html` | 页面模板，生成报告时填入样式、脚本和数据 |
-| `examples/report.html` | 唯一发布的示例报告，包含三个独立场景 |
+| `examples/report.html` | 唯一发布的示例报告，包含六个独立场景 |
 | `examples/data/` | 示例和测试共用的实测 JSON。`topology.json` 是标定库，`duplex.json` 是 ACL 拷贝记录，`aiv/duplex.json` 是 AIV 双向负载记录 |
 | `samples/` | 本地采集的 JSON，Git 忽略 |
 | `reports/` | 本地生成的 HTML 和 CSV，Git 忽略 |
@@ -47,12 +47,12 @@ flowchart LR
 
 ```bash
 mkdir -p reports
-./dist/ubperf report examples/data/d2d-sync.json --topology examples/data/topology.json --html reports/d2d-sync.html
+ubperf report examples/data/d2d-sync.json --topology examples/data/topology.json --html reports/d2d-sync.html
 ```
 
 ## 更新示例
 
-真实记录和标定库存放在 `examples/data/`。在 `examples/generate.py` 的 `SCENES` 中指定单窗口记录、标题和初始视图。独立场景通过 `scene` 指定 `physical` 或 `flow`，连续采样窗口不设置该字段。旧记录的计数展示逻辑保留在 `web/app.js`。
+真实记录和标定库存放在 `examples/data/`。在 `examples/generate.py` 的 `SCENES` 中指定单窗口记录、标题和初始视图。生成脚本将 `nds.json` 的读、写窗口分别展示为两个场景。独立场景通过 `scene` 指定首次打开时的视图。切换场景时保留当前视图，目标场景不支持时才回到默认视图。连续采样窗口不设置该字段。旧记录的计数展示逻辑保留在 `web/app.js`。
 
 修改示例数据或网页资源后，在仓库根目录执行以下命令。CI 会重新生成报告并检查是否与仓库中的版本一致。
 

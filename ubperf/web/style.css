@@ -1,4 +1,16 @@
 :root {
+  --cpu: #1e3a5f;
+  --cpu-bg: #e5edf6;
+  --npu: #2563eb;
+  --npu-bg: #eaf2ff;
+  --nic: #0891b2;
+  --nic-bg: #e5f8fc;
+  --ssd: #7c3aed;
+  --ssd-bg: #f3efff;
+  --traffic: #059669;
+  --traffic-text: #047453;
+  --idle: #cbd5e1;
+  --mismatch: #d97706;
   --ink: #152e44;
   --mid: #50677a;
   --tx: #137bbd;
@@ -216,7 +228,7 @@ select {max-width:100%}
 .wireScroll {overflow-x:auto}
 .wiring svg {display:block;min-width:920px;width:100%;margin:6px 0}
 .hw {cursor:pointer}
-.hw:hover rect,.hw:focus rect {stroke:#159ad6;stroke-width:3}
+.hw:hover rect,.hw:focus rect {stroke:var(--device);stroke-width:3}
 #pinInfo {background:#eaf4fa;color:#134263;border-radius:6px;padding:9px 14px;font-size:14px;font-weight:600}
 .portbox {gap:18px;min-width:750px;margin-top:10px}
 .portbox>strong {font-size:16px;white-space:nowrap}
@@ -329,9 +341,9 @@ footer {
 .nicRow button,.nicRow span,.nicRow>b {padding:6px;text-align:center;border-radius:5px;font-size:13px}
 .nicRow button {white-space:nowrap;border-color:#dbe6ec}
 .nicRow span {background:#f3f6fa;color:#617385}
-.nicRow .reachable {background:#e3f5f3;color:#00665c;font-weight:600}
-.nicRow[data-active=true] .reachable,.nicRow .reachable.picked {background:#c7e6fb;color:#154b78}
-.nicRow button[aria-pressed=true] {color:white;background:#165a90}
+.nicRow .reachable {background:var(--nic-bg);color:#155e75;font-weight:600}
+.nicRow[data-active=true] .reachable,.nicRow .reachable.picked {background:#bdebf5;color:#164e63}
+.nicRow button[aria-pressed=true] {color:white;background:#0e7490}
 .locality {margin:12px 0}
 .locality .nearby>* {background:#e3f1ff;color:#0a508d}
 .locality table {width:100%;white-space:nowrap}
@@ -340,3 +352,19 @@ footer {
 .coverage summary {cursor:pointer;color:#12647e}
 .coverage details[open] {width:100%}
 .coverage ul {margin:4px 0;max-height:12em;overflow:auto;overflow-wrap:anywhere}
+
+#overlay, #allTraffic {margin:0 8px 8px 0}
+
+.ssd {cursor:pointer}
+.ssd:hover>rect:first-of-type,.ssd:focus>rect:first-of-type {stroke:var(--ssd);stroke-width:2.5}
+
+#workload:not([hidden]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px 20px;background:white;border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:6px 0 12px}
+#workload b {display:block;font-size:16px;margin:2px 0}
+
+.wireScroll [data-device^="host:"] {--device:var(--cpu);--surface:var(--cpu-bg)}
+.wireScroll [data-device^="npu:"] {--device:var(--npu);--surface:var(--npu-bg)}
+.wireScroll .nic {--device:var(--nic);--surface:var(--nic-bg)}
+.wireScroll .ssd {--device:var(--ssd);--surface:var(--ssd-bg)}
+.wireScroll [data-muted="true"]:not(:hover):not(:focus) {filter:saturate(.35)}
+.wireScroll text[fill="var(--traffic)"] {fill:var(--traffic-text)}
+.wireScroll text[fill="var(--mismatch)"] {fill:#a34b08}

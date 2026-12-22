@@ -38,11 +38,21 @@ async function main() {
     ]) {
       await p.goto(generate(args[0], ...args));
       assert.equal(await p.locator(".hw").count(), 10);
-      assert.match(await p.innerText(".coverage"), /170 个 UB 端口.*28\/28.*8\/8/);
+      assert.match(await p.innerText(".coverage"), /170 个 UB 端口.*28\/28.*28 对端口.*8\/8.*16 对端口/);
       assert.equal(await p.locator('[data-mode="lanes"]').isVisible(), false);
       assert.equal(await p.locator('[data-mode="map"],[data-mode="paths"]').count(), 0);
       assert.equal(await p.locator("[data-pin]").count(), 19);
       assert.equal(await p.locator(".device-group").count(), 2);
+      assert.equal(await p.locator(".ssd").count(), 4);
+      assert.equal(await p.locator('.ssd-link[data-cpu="host:1"]').count(), 4);
+      const disk = p.locator('.ssd[data-device="nvme0"]');
+      const cpu = await p.locator('.hw[data-device="host:1"]').boundingBox();
+      const box = await disk.boundingBox();
+      assert(box.y + box.height < cpu.y && box.x >= cpu.x && box.x + box.width <= cpu.x + cpu.width);
+      assert.doesNotMatch(await disk.textContent(), /Gen[0-9]|GB\/s|GT\/s/);
+      await disk.press("Enter");
+      assert.match(await p.innerText("#pinInfo"), /实际 Gen5 ×4.*15.75 GB\/s.*正常/s);
+      assert.match(await p.innerText("#pinInfo"), /32.0 GT.s PCIe .*×4 .*NUMA 2 .*CPU 1 .*a0:0a.0 → 0000:a4:00.0/);
       if (args[0] === "report") {
         assert.equal(await p.locator(".peer-link").count(), 2);
         await p.click('[data-mode="flow"]');
@@ -85,7 +95,11 @@ async function main() {
       ports[a] = ports[b] = "up";
       links.push({ a, b });
       const holder = document.createElement("div");
-      holder.innerHTML = physicalView({ ports, links }, { rows: [] }, "npu:0", false);
+      const rows = [{port: a, side: "npu", tx_mem: 1}, {port: b, side: "npu", rx_mem: 1}];
+      const paths = [{source: a, target: b, tx: 128, rx: 128}];
+      holder.innerHTML = physicalView({ ports, links }, { rows, paths }, "npu:0", false);
+      if (!holder.querySelector(".peer-caption")?.textContent.includes("0 → 12 · UBMEM"))
+        throw Error("Missing cross-row protocol");
       return [
         holder.querySelectorAll(".hw").length,
         holder.querySelectorAll(".device-group").length,
@@ -121,6 +135,8 @@ async function main() {
       assert.equal(await p.locator(".coverage li").count(), 36);
       assert.match(await p.innerText(".coverage li:first-child"), /busy <b>NPU 1<\/b>/);
       await p.click(".coverage summary");
+      assert.equal(await p.locator(".ssd").count(), 4);
+      assert.equal(await p.locator(".ssd-link").count(), 0);
       assert.equal(await p.locator("[data-nic]").count(), 2);
       assert.equal(await p.locator(".nicMatrix .reachable").count(), 3);
       assert.equal(await p.locator('.nic use[href="#nicIcon"]').count(), 2);
@@ -193,6 +209,10 @@ async function main() {
     assert.equal(await p.locator(".lanes").count(), 1);
     await click("physical");
     assert.equal(await p.locator(".hw").count(), 10);
+    await p.click('.ssd[data-device="nvme0"]');
+    assert.match(await p.innerText("#pinInfo"), /rx_mwr_flux/);
+    await p.click('.ssd[data-device="nvme1"]');
+    assert.doesNotMatch(await p.innerText("#pinInfo"), /rx_mwr_flux/);
     assert.match(await p.innerText("#visual"), /采集 2 个 UB 端口/);
     assert.match(await p.innerText("#alert"), /25%/);
     assert.equal(await p.locator(".pairs[open] .mismatch").count(), 2);
@@ -224,6 +244,15 @@ async function main() {
     assert.match(await p.innerText("#time"), /最大快照跨度 1,376\.3 ms/);
     assert.equal(await p.locator('[data-mode="matrix"]').isVisible(), true);
     assert.equal(await p.isDisabled("#reverseFlow"), true);
+    await click("physical");
+    const activeCards = p.locator('.hw[data-device^="npu:"][data-active="true"]');
+    assert.deepEqual(await activeCards.evaluateAll(nodes => nodes.map(n => n.dataset.device)), ["npu:0", "npu:1"]);
+    assert.equal(await p.locator(".pairs tbody tr").count(), 16);
+    await p.click("#allTraffic");
+    assert.equal(await activeCards.count(), 8);
+    await p.click("#allTraffic");
+    assert.equal(await activeCards.count(), 2);
+    await click("flow");
     await p.selectOption("#flowPair", "npu:0/host:1");
     await p.click("#reverseFlow");
     await p.selectOption("#window", "1");
@@ -231,12 +260,62 @@ async function main() {
     assert.match(await p.innerText("#visual"), /疑似中转 6 组/);
     assert.match(await p.innerText("#time"), /最大快照跨度 1,317\.6 ms/);
     assert.match(await p.textContent("#visual svg"), /TX 4,220 MiB/);
+    const tags = p.locator(".wire-protocol text:last-child");
+    assert.deepEqual(await tags.allTextContents(), Array(14).fill("URMA"));
+    assert.deepEqual(await p.evaluate(() => [
+      {tx_mem: 1, tx_ntph: 1}, {tx_mem: 0, tx_ctph: 0, tx_ntph: 0}, {}, {rx_ctph: 42}
+    ].map(row => protocol(row, "tx").label)), ["URMA + UBMEM", "未知", "未采集", "未采集"]);
+    await click("physical");
+    await p.click("#mesh");
+    assert.equal(await p.locator(".peer-link").count(), 28);
+    const captions = p.locator(".peer-caption");
+    assert.equal(await captions.count(), 13);
+    assert.equal(await captions.filter({hasText: "URMA"}).count(), 13);
+    assert(await captions.evaluateAll(nodes => {
+      const boxes = nodes.map(n => n.getBoundingClientRect());
+      return boxes.every((a, i) => boxes.slice(i+1).every(b =>
+        a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+    }));
     await p.selectOption("#window", "0");
+    assert.match(await p.innerText("#pinInfo"), /UBMEM/);
     assert.equal(await p.locator(".peer-link").count(), 2);
     assert.equal(await p.locator('[data-mode="matrix"]').isVisible(), true);
     assert.equal(await p.locator('[data-mode="lanes"]').isVisible(), false);
     await p.click("#portDetails > summary");
     assert.equal(await p.locator("#sort").isVisible(), true);
+    for (const [index, route, rate, protocol, event] of [
+      ["3", "nvme3 → Host 缓冲区 → NPU 0", "4.39", "UBMEM", "rx_mwr_flux"],
+      ["4", "NPU 0 → Host 缓冲区 → nvme3", "4.28", "URMA", "tx_cpl_flux"],
+    ]) {
+      await p.selectOption("#window", index);
+      const summary = await p.innerText("#workload");
+      assert(summary.includes(route) && summary.includes(rate + " GiB/s") && summary.includes(event));
+      assert(await p.isVisible('[data-mode="physical"].active'));
+      await click("flow");
+      const diagram = await p.textContent("#visual svg");
+      assert(diagram.includes("nvme3") && diagram.includes(protocol));
+      assert(diagram.includes("已标定"));
+      await click("physical");
+      assert((await p.innerText("#pinInfo")).includes(protocol));
+      assert.equal(await p.locator('.ssd[data-workload="true"]').count(), 1);
+      assert.equal(await p.locator(".ssd-direction").count(), 1);
+      assert((await p.locator("#visual svg text").allTextContents()).some(t => t.includes(protocol)));
+    }
+    assert.match(await p.innerText("#workload"), /fdatasync/);
+    await click("flow");
+    await p.selectOption("#window", "5");
+    assert.equal(await p.inputValue("#flowPair"), "npu:0/host:1");
+    assert.match(await p.innerText("#workload"), /UB1 P0.*UBMEM 2,097,152 包.*UB0 P0.*UBMEM 0 包/s);
+    assert.match(await p.textContent("#visual svg"), /TX 1,120 MiB/);
+    await p.selectOption("#window", "0");
+    assert.equal(await p.isVisible("#workload"), false);
+    assert(await p.isVisible('[data-mode="flow"].active'));
+    await click("matrix");
+    await p.selectOption("#window", "3");
+    assert(await p.isVisible('[data-mode="matrix"].active'));
+    await p.goBack();
+    await p.waitForFunction(() => document.querySelector("#window").value === "0");
+    assert(await p.isVisible('[data-mode="matrix"].active'));
     assert.deepEqual(errors, []);
     console.log("Dashboard checks passed");
   } finally {

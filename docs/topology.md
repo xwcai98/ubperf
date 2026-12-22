@@ -20,14 +20,13 @@ flowchart LR
 
 ## 1. 发现设备
 
-在 A5 主机的仓库根目录运行。此步骤只读取设备信息。
+在 A5 主机上按[快速开始](../README.md#构建与自检)配置 `ubperf`，然后在仓库根目录运行。此步骤只读取设备信息。
 
 ```bash
-python3 build.py
 mkdir -p samples reports
 sudo -v
-./dist/ubperf topo discover -o samples/topology.json
-./dist/ubperf topo show samples/topology.json
+ubperf topo discover -o samples/topology.json
+ubperf topo show samples/topology.json
 ```
 
 `samples/topology.json` 保存机器标识摘要、UB 端口清单、`npu-smi` 报告的设备级 UB 连接和 sysfs 中的 NVMe 上游路径。新建清单没有已标定端口对。
@@ -36,29 +35,49 @@ NPU 枚举从 U0 P0 开始。遇到无效端口（退出码 13 且提示端口�
 
 报告包含 UB 测点，且清单中有已标定连接或 NIC 时，可以打开「物理拓扑」。点击 NPU 展开卡间连接。
 
-拓扑图上方按设备组合统计标定进度。Host 到一张 NPU 的两条分流路径都通过标定，进度才增加一组。展开「待测」可查看缺少的连接和上次失败原因。网卡只统计驱动报告的 UB 可达关系。
+拓扑图分别显示设备对覆盖率和已标定端口对数。Host 与一张 NPU 之间可以有多对端口，设备覆盖率只计一次。双端口分流需要两条路径都通过标定。展开「待测」可查看缺少的连接和上次失败原因。网卡只统计驱动报告的 UB 可达关系。
 
 如果只需更新端口状态、网卡、NUMA 和 NVMe 信息，可保留本机的标定结果。
 
 ```bash
-./dist/ubperf topo discover --refresh-from samples/calibrated.json -o samples/refreshed.json
+ubperf topo discover --refresh-from samples/calibrated.json -o samples/refreshed.json
 ```
 
 工具会核对机器标识和 UB 端口列表。更换硬件或改线后，即使端口编号没变，也要重新发现和标定。
+
+### NVMe SSD
+
+CPU 上方的每个 SSD 图标代表一个 NVMe 控制器。一个控制器下的多个命名空间共用一个图标。点击图标可查看型号、PCIe 地址、上游路径、协商速率和通道宽度。报告包含对应 PCI 地址的 PCIe 性能事件时，详情也会列出原始计数。
+
+灰色连线表示 SSD 所在 NUMA 节点对应的 CPU，无法确认时显示「CPU 未知」。旧清单可用上面的 `--refresh-from` 补齐信息。连线只表示设备归属，无法据此判断 SSD 数据是否写入 Host DRAM。
+
+点击 SSD 后，在详情中依次查看 SSD 的最高规格、当前协商结果和上游端口的最高规格。速率和通道宽度分开比较。
+
+| SSD | 当前链路 | 上游口 | 判断 |
+|---|---|---|---|
+| Gen4 ×4 | Gen4 ×4 | Gen5 ×4 | SSD 限制 |
+| Gen5 ×4 | Gen4 ×4 | Gen4 ×4 | 上游端口限制 |
+| Gen5 ×4 | Gen4 ×4 | Gen5 ×4 | 链路降速 |
+| Gen5 ×4 | Gen5 ×2 | Gen5 ×4 | 链路降宽 |
+| Gen5 ×4 | Gen5 ×4 | Gen5 ×4 | 正常 |
+
+“限制”只表示哪端决定了协商上限。即使链路降速，也无法仅凭读数确定是线缆、背板还是配置问题。两端读数冲突或缺失时，先刷新清单再检查。
+
+对常规 PCIe 交换机拓扑，工具从 SSD 沿 PCI 地址路径向上逐段比较，跳过交换机内部总线。点击 SSD 可查看共用同一上行链路的控制器，以及已发现的不同下行链路的合计带宽。Gen1–5 显示扣除线路编码开销后的单向理论带宽，实际 I/O 吞吐还受报文开销和负载影响。链路速率参见 [PCI-SIG 规格说明](https://pcisig.com/what-bit-rates-does-pcie-50-specification-support-and-how-does-it-compare-prior-pcie-generations)。
 
 ### 网卡拓扑
 
 如果驱动能列出网卡，报告会显示网卡图标和可达矩阵。矩阵每行代表一块网卡，每列代表一张 NPU。
 
 ```bash
-./dist/ubperf topology samples/topology.json --html reports/topology.html
+ubperf topology samples/topology.json --html reports/topology.html
 ```
 
 ![Pod 物理拓扑，选中 NIC2 后高亮通过 UB 可达的 8 张 NPU](images/pod.png)
 
 点击网卡图标或矩阵行，查看接口和可达的 NPU。点击 NPU 图标或矩阵列头，查看对应的网卡和端口明细。上图以 Pod 为例，NIC2 有两个接口 `hrn5_4` 和 `hrn5_5`，可通过 UB 访问 8 张 NPU。
 
-蓝色点划线和矩阵中的 UB 表示设备可达。紫色虚线表示根据端口计数匹配的候选连接。仅凭可达关系无法判断实际流量和转发端口。当前工具不采集网卡收发计数。
+青蓝色点划线和矩阵中的 UB 表示设备可达。绿色箭头表示主流量方向，虚线表示根据端口计数匹配的候选连接。仅凭可达关系无法判断实际流量和转发端口。当前工具不采集网卡收发计数。
 
 清单中，`nics` 记录网卡接口和 UB 可达关系，`ub_pairs` 记录 NPU 之间的可达关系，`links` 记录已标定的端口对。
 
@@ -76,7 +95,7 @@ export LD_LIBRARY_PATH="$CANN_ROOT/aarch64-linux/lib64:/usr/local/Ascend/driver/
 sh native/build.sh
 sh probes/build.sh "$CANN_ROOT/aarch64-linux"
 
-./dist/ubperf topo probe --inventory samples/topology.json --npu 0,5 --program ./ubperf-probe \
+ubperf topo probe --inventory samples/topology.json --npu 0,5 --program ./ubperf-probe \
   --dcmi ./ubperf_dcmi.so --dir samples/probe-01
 ```
 
@@ -92,13 +111,13 @@ sh probes/build.sh "$CANN_ROOT/aarch64-linux"
 
 ```bash
 cp samples/probe-01/status/topology.json samples/calibrated.json
-./dist/ubperf topo show samples/calibrated.json --html reports/topology.html
+ubperf topo show samples/calibrated.json --html reports/topology.html
 ```
 
 已有单独的探测样本时，也可以手动合并。这种方式只导入成功样本，不带入失败记录。
 
 ```bash
-./dist/ubperf topo calibrate --inventory samples/topology.json samples/probe-01/probe-*.json -o samples/rebuilt.json
+ubperf topo calibrate --inventory samples/topology.json samples/probe-01/probe-*.json -o samples/rebuilt.json
 ```
 
 导入要求机器标识一致、至少两档有效载荷、校验通过且端口配对无冲突。每个窗口须满足以下条件。
@@ -121,7 +140,7 @@ cp samples/probe-01/status/topology.json samples/calibrated.json
 `--missing` 只测试尚未标定、双端口分流缺一条记录或上次失败的设备组合。补测成功后，工具会清除对应的失败记录。
 
 ```bash
-./dist/ubperf topo probe --inventory samples/calibrated.json --npu all --missing \
+ubperf topo probe --inventory samples/calibrated.json --npu all --missing \
   --program ./ubperf-probe --dcmi ./ubperf_dcmi.so --dir samples/probe-02
 ```
 
@@ -132,9 +151,9 @@ cp samples/probe-01/status/topology.json samples/calibrated.json
 将 `./benchmark` 换成实际负载。没有编译 DCMI 适配器时去掉 `--dcmi ./ubperf_dcmi.so`。
 
 ```bash
-./dist/ubperf trace --topology samples/calibrated.json --pair npu:0,npu:5 \
+ubperf trace --topology samples/calibrated.json --pair npu:0,npu:5 \
   --dcmi ./ubperf_dcmi.so -o samples/trace.json --html reports/trace.html -- ./benchmark
-./dist/ubperf report samples/trace.json --html reports/replay.html
+ubperf report samples/trace.json --html reports/replay.html
 ```
 
 记录内嵌标定库，支持异机回放。旧记录缺少机器标识时，手动指定 `--topology` 前需确认来源。示例文件已脱敏，仅供离线回放。换卡、改线、切换驱动或路由后应重新标定。

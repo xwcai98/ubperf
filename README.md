@@ -8,11 +8,20 @@ ubperf 是 Ascend 950DT 的 UB 互连流量分析工具。它按端口统计 CPU
 
 ### 构建与自检
 
-在 A5 主机的仓库根目录运行。需要 Python 3.8 或更高版本，无需安装第三方 Python 包。
+在仓库根目录构建单文件命令，需要 Python 3.8 或更高版本，无需安装第三方 Python 包。
 
 ```bash
 python3 build.py
-./dist/ubperf doctor --source npu
+export PATH="$PWD/dist:$PATH"
+ubperf --version
+```
+
+`PATH` 设置只对当前终端及其子进程生效。新开终端后，在仓库根目录重新执行 `export` 那一行。也可用 `python3 -m pip install .` 将 `ubperf` 安装到当前 Python 环境。
+
+在 A5 主机上检查 NPU 访问权限。
+
+```bash
+ubperf doctor --source npu
 ```
 
 自检输出 `OK` 后即可采集。若显示 `FAIL`，参见[权限与依赖](docs/reference.md#权限与依赖)。
@@ -23,7 +32,7 @@ python3 build.py
 
 ```bash
 mkdir -p samples reports
-./dist/ubperf stat --npu 0 --duration 5 \
+ubperf stat --npu 0 --duration 5 \
   -o samples/run.json --html reports/run.html
 ```
 
@@ -35,16 +44,18 @@ mkdir -p samples reports
 
 ## 报告示例
 
-下载 [report.html](examples/report.html) 后可直接用浏览器打开，无需连接 A5 主机。在右上角选择 **D2D 多卡分流**，查看一次从 NPU 0 到 NPU 1 的异步拷贝。
+下载 [report.html](examples/report.html) 后可直接用浏览器打开，无需连接 A5 主机。切换场景会保留当前视图。在右上角选择 **D2D 多卡分流**，点击 **流量拓扑**，查看一次从 NPU 0 到 NPU 1 的异步拷贝。
 
 ![NPU 0 的七个端口各发送约 603 MiB，NPU 1 的七个端口分别收到相近的流量](docs/images/d2d.png)
 
-这次拷贝调用了 32 次 `aclrtMemcpyAsync`，每次传输 128 MiB。图中左侧是 NPU 0 的发送量（TX），右侧是 NPU 1 的接收量（RX）。两端各计入约 4,220 MiB。
+这次拷贝调用了 32 次 `aclrtMemcpyAsync`，每次传输 128 MiB。图中左侧是 NPU 0 的发送量（TX），右侧是 NPU 1 的接收量（RX）。两端各计入约 4,220 MiB。七个发送端口都记录到了 URMA 报文。切换到 AIV 双目标直发，可看到 UBMEM 报文。详见[协议计数](docs/metrics.md#urma-和-ubmem)。
 
 - **第一行**的两个 P7 是已标定的端口对。
 - **其余六行**中，NPU 2–7 各有一组收发量与两端匹配。虚线框表示可能经过的设备，仅凭计数无法确定实际转发路径。
 
 切换到 **D2D 同步拷贝**，可以看到 CPU 1 的 P7 接收了约 2,115 MiB，P5 发送了约 2,110 MiB。要比较两次实验的条件和结果，见[卡间拷贝复测](docs/validation.md#d2d-拷贝复测)。
+
+选择 **NDS 异步读** 或 **NDS 异步写**，在流量拓扑中查看经过 Host 缓冲区的读写方向。切换到物理拓扑，可对照 Server 上 nvme3 的 PCIe 事件和 NPU 0 的 UB 端口流量。详见 [NDS 异步读写](docs/validation.md#nds-异步读写)。
 
 ## 文档
 

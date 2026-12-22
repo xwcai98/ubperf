@@ -12,6 +12,8 @@
 | Host / NPU UB 端口 | 18 / 152 | 18 / 136 |
 | 每卡端口 | UB0 P0–8，UB1 P0–9 | UB0 P0–8，UB1 P0–7 |
 | NPU 间 UB 可达关系 | 28 对 | 28 对 |
+| NVMe SSD | 4 个控制器，Gen5 ×4 | 4 个控制器，Gen4 ×4 |
+| PCIe 上游端口 | 支持 Gen5 ×4，协商 Gen5 ×4 | 支持 Gen5 ×4，协商 Gen4 ×4 |
 | 拓扑中的 NIC | 未报告 NIC 列 | 4 个 NIC，8 个接口，32 组 NIC 与 NPU 的 UB 可达关系 |
 
 Pod 上用 DCMI 采集全部 154 个 UB 端口、4 个 PCIe 和 16 个 SLLC 监测点，单窗口导出 174 行数据。回放生成的 CSV 和 HTML 分别与现场导出逐字节一致。按 UB 单元并发读取全部 136 个 NPU 端口，5 个连续窗口共导出 680 行数据。
@@ -82,6 +84,29 @@ NPU 0 的向量核（AIV）发起传输，每个方向执行 8 次，每次 128 
 - 首次读取远端 HBM 时，逐字节校验失败，原因未确定。重新初始化目标缓冲区后复测通过。表中仅列出校验通过的数据。
 - 业务流量包含封装和可能的背景流量。仅凭差额不能分解协议开销。双向合计反映流量，无法据此判断带宽增益。
 
+### AIV 写入 Host 的两个端口
+
+[写入场景](../examples/report.html#scene-6)中，NPU 0 的 UB1 P0 向 CPU 1 的 P6 发送 1120 MiB，反向为 40 MiB。UB0 P0 同期发送约 1.49 MiB，记录到 550 个 URMA CTPH 报文，UBMEM 收发计数均为零。这部分流量来源未确认。
+
+![AIV 写入 Host 的端口计数和流量方向](images/host-write.png)
+
+## NDS 异步读写
+
+[实测记录](../examples/data/nds.json) · [示例报告](../examples/report.html)
+
+Server 上的 nvme3（`0000:a5:00.0`，CPU 1）与 NPU 0 通过 Host 缓冲区交换数据。NDS-A5（`a727845`）使用深度 8，每个方向提交 128 个 16 MiB 请求，共 2 GiB。读写均通过逐字节校验。
+
+| 操作 | 应用耗时 | 应用吞吐 | UB 端口对 | TX / RX（MiB） | 协议 |
+|---|---:|---:|---|---:|---|
+| 冷读 | 456.02 ms | 4.39 GiB/s | CPU 1 Die 1 P6 → NPU 0 UB1 P0（已标定） | 2161.25 / 2161.25 | UBMEM |
+| 写入 | 467.19 ms | 4.28 GiB/s | NPU 0 UB0 P0 → CPU 1 Die 1 P7（已标定） | 2111.39 / 2111.64 | URMA |
+
+读前已检查页缓存，进程的存储读取量增加了 2 GiB。写入计时到所有请求完成为止，随后才执行 `fdatasync`，因此 4.28 GiB/s 不能用作 SSD 落盘速度。
+
+P6 与 UB1 P0 的配对已通过[独立读测试](#server-八卡-host-端口标定)验证。
+
+测试命令为 `nds_ascend_io_bench async 0 "$HOME" 16 8 1 7 128`，其中 `$HOME` 位于 nvme3。测试版在每轮计时前后暂停，供 ubperf 分别读取 Host、NPU 端口和 PCIe 计数。读窗口的 `rx_mwr_flux` 增加 553,779,200，写窗口的 `tx_cpl_flux` 增加 35,670。两项均为硬件事件原始增量，不能直接与文件字节数比较。
+
 ## 端口发现
 
 2026-12-22 使用 `hccn_tool -g -link` 发现每卡 UB0 P0–P8、UB1 P0–P9。8 个 UB1 P9 均为 DOWN，`-stat` 可读取计数器。新清单含 18 个 Host 端口和 152 个 NPU 端口。历史样本保留原采集范围。
@@ -97,6 +122,27 @@ NPU 0 的向量核（AIV）发起传输，每个方向执行 8 次，每次 128 
 样本中 NPU 0 / UB1 / P3 对应 NPU 5 / UB1 / P4。两档正向业务量为 560、1120 MiB，反向为 20、40 MiB。端口编号可以不同。
 
 `ubctl` 的 `route_result` 返回分类命中和丢弃统计，`port_table` 样本返回虚通道和有效位。所查路由表索引 0 未提供有效对端。该设备不支持 `hccn_tool -g -ub_connect`。现有证据不足以还原逐跳路径。
+
+### Server 八卡 Host 端口标定
+
+每张卡的 AIV 内核读取映射的 Host 缓冲区。NPU 0–3 的进程绑定 CPU 核 288–383，NPU 4–7 绑定 96–191。每轮传输结束后用 `aclrtMemcpy` 回读校验，校验流量不计入采样窗口。
+
+八张卡的结果一致。512 MiB 和 1 GiB 两档负载下，Host TX 与 NPU RX 分别为 540 MiB 和 1080 MiB，两端偏差均为零。每张卡分别收到 1,048,576 和 2,097,152 个 UBMEM 报文，URMA 接收计数均为零。
+
+下表列出 Host 侧端口，点击卡号可下载两轮读测试记录。最后一列来自此前的同步拷贝标定。
+
+| 读测试记录 | Host | AIV 读 → UB1 P0 | 同步拷贝 → UB0 P0 |
+|---|---|---|---|
+| [NPU 0](../examples/data/host-read/npu0.json) | CPU 1 / Die 1 | P6 | P7 |
+| [NPU 1](../examples/data/host-read/npu1.json) | CPU 1 / Die 1 | P4 | P5 |
+| [NPU 2](../examples/data/host-read/npu2.json) | CPU 1 / Die 1 | P2 | P3 |
+| [NPU 3](../examples/data/host-read/npu3.json) | CPU 1 / Die 1 | P0 | P1 |
+| [NPU 4](../examples/data/host-read/npu4.json) | CPU 0 / Die 1 | P6 | P7 |
+| [NPU 5](../examples/data/host-read/npu5.json) | CPU 0 / Die 1 | P4 | P5 |
+| [NPU 6](../examples/data/host-read/npu6.json) | CPU 0 / Die 1 | P2 | P3 |
+| [NPU 7](../examples/data/host-read/npu7.json) | CPU 0 / Die 1 | P0 | P1 |
+
+Host 与 NPU 共标定 16 对端口，覆盖 8 张卡。加上 28 对卡间端口，示例标定库共有 44 对端口。CPU 0 和 CPU 1 的 Die 1 P8 均未配对。
 
 ## 独立交叉验证
 
@@ -181,7 +227,7 @@ A5-08，驱动 25.6.rc3.1。检查目标机 `dcmi_interface_api.h` 和 `libdcmi.
 |---|---|
 | `doctor` | Host 和 NPU 试读通过。4 个 PCIe 目标、16 个 SLLC 测点均可读取 |
 | NPU 0 端口发现 | 首次扫描 7.47 s，缓存命中 0.11 s，19 条记录一致 |
-| `stat --all` | 使用同机标定库和 DCMI，采集 170 个 UB 端口、20 个 PMU 目标。实时导出与离线回放的 CSV 逐字节一致 |
+| `ubperf stat --all` | 使用同机标定库和 DCMI，采集 170 个 UB 端口、20 个 PMU 目标。实时导出与离线回放的 CSV 逐字节一致 |
 | 采样质量 | 2 s 窗口的最大快照跨度为 1.184 s。工具提示不宜用此次速率判断短时带宽 |
 | `record` / `top` | 双端口记录三个窗口并回放。单端口连续显示两窗。另一次记录收到 SIGINT 后返回 130，JSON 保留 11 个完整窗口 |
 | AIV 写入 | 重新编译探测程序和 DCMI 适配器。NPU 0 → 5 通过两档校验。1 GiB 一档的正向计数偏差为 0%，边界时差为 59.070 ms |
@@ -200,7 +246,7 @@ CHROMIUM_PATH=/path/to/chromium node tests/dashboard.cjs
 ```bash
 mkdir -p samples reports
 sudo -v
-./dist/ubperf stat --source host,npu --duration 1 -o samples/run.json --csv reports/live.csv
-./dist/ubperf report samples/run.json --csv reports/replay.csv
+ubperf stat --source host,npu --duration 1 -o samples/run.json --csv reports/live.csv
+ubperf report samples/run.json --csv reports/replay.csv
 cmp reports/live.csv reports/replay.csv
 ```

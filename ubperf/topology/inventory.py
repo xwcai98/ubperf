@@ -6,8 +6,9 @@ import re
 from pathlib import Path
 
 from ubperf.model import Port
+from ubperf.topology import pcie
 from ubperf.topology.coverage import coverage
-from ubperf.topology.locality import locality, validate_locality
+from ubperf.topology.locality import locality, nvme_details, validate_locality
 
 SCHEMA = "ubperf/topology/1"
 
@@ -84,6 +85,8 @@ def inventory():
         machine=machine_key(),
         ports=ports,
         nvme=routes,
+        nvme_details=nvme_details(routes),
+        pcie_ports=pcie.snapshot(routes),
         ub_pairs=peers,
         nics=nics,
         numa=locality(nics),
@@ -147,6 +150,7 @@ def validate(data):
             for other, kind in relations.items()
         ):
             raise ValueError("invalid NIC relationship")
+    pcie.validate_ports(data)
     validate_locality(data)
     failures = data.get("failures", [])
     if not isinstance(failures, list) or any(
@@ -196,7 +200,10 @@ def show(data):
     summary = coverage(data)
     for kind in ("peer", "host"):
         group = summary[kind]
-        print(f"{kind}: {group['complete']}/{group['total']} calibrated")
+        print(
+            f"{kind}: {group['complete']}/{group['total']} device pairs covered, "
+            f"{group['port_pairs']} calibrated port pairs"
+        )
         for entry in group["pending"]:
             a, b = entry["a"], entry["b"]
             state = "partial" if entry["partial"] else "pending"
@@ -217,8 +224,16 @@ def show(data):
             print("  " + " ".join(f"{peer}={kind}" for peer, kind in nic["peers"].items()))
     for node, info in data.get("numa", {}).items():
         print(f"CPU {info['socket']} NUMA {node} | distances {info['distances']}")
+    paths = pcie.paths(data)
     for device, route in data.get("nvme", {}).items():
         print(device, " <- ".join(reversed(route)))
+        for hop in paths[device]:
+            shared = ", ".join(hop["shared"]) if len(hop["shared"]) > 1 else ""
+            print(
+                f"  {hop['down']} max {hop['device']} — {hop['actual']} — "
+                f"{hop['up']} max {hop['port']} | {hop['status']}",
+                shared,
+            )
     for link in data["links"]:
         print(f"{link['a']} <-> {link['b']}   {link['rounds']} verified windows")
 

@@ -50,7 +50,14 @@ def coverage(data):
             for a, b in pairs
             if status.get((a, b)) != "complete" or (a, b) in failures
         ]
-        result[kind] = dict(total=len(pairs), complete=len(pairs) - len(pending), pending=pending)
+        side = "host" if kind == "host" else "npu"
+        port_pairs = sum(link["a"].startswith(side + ":") for link in data["links"])
+        result[kind] = dict(
+            total=len(pairs),
+            complete=len(pairs) - len(pending),
+            port_pairs=port_pairs,
+            pending=pending,
+        )
     nics = data.get("nics", {})
     result["nic"] = dict(
         total=len(nics) * len(cards),

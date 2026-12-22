@@ -11,9 +11,10 @@ const showOverview =
 const canDraw = staticTopology || (hasUB && (!!inventory?.links?.length || !!inventory?.ub_pairs?.length || !!Object.keys(inventory?.nics || {}).length));
 let focusDevice = null,
   showMesh = false,
+  allTraffic = false,
   overlay = !staticTopology;
 let mode = showOverview ? "overview" : canDraw ? "physical" : "matrix";
-if (mixed && windows.length > 1) mode = "lanes";
+if (mixed && !separateRuns && windows.length > 1) mode = "lanes";
 if (
   hasFlows &&
   (sceneMode(windows[0]) === "flow" ||
@@ -27,21 +28,28 @@ if (!separateRuns && windows.length > 1 && location.hash === "#lanes") mode = "l
 function wiring() {
   el("inspect").textContent =
     "D = CPU Die，U = NPU UB 单元，P = 端口。灰线为已标定关联，未标定端口不补线。连线不表示中间跳数。";
+  const w = windows[selected], paths = w.paths || [];
+  const bytes = f => Math.max(f.tx, f.rx);
+  const cutoff = Math.max(0, ...paths.map(bytes)) / 100;
+  const main = paths.filter(f => bytes(f) >= cutoff);
+  const filtered = main.length < paths.length;
   const view = physicalView(
     inventory,
-    overlay ? windows[selected] : { rows: [] },
+    overlay ? {...w, paths: allTraffic ? paths : main} : { rows: [] },
     focusDevice,
     showMesh,
   );
   if (staticTopology) return view;
-  const count = windows[selected].rows.filter((r) => !isPMU(r.side)).length;
-  const coverage = overlay
-    ? `<small>本窗口采集 ${count} 个 UB 端口 · 未采集端口仅显示连接关系</small>`
+  const count = w.rows.filter((r) => !isPMU(r.side)).length;
+  const toggle = overlay && filtered
+    ? `<button id="allTraffic" aria-pressed="${allTraffic}">${allTraffic ? "只看主要流量" : "显示全部流量"}</button>`
     : "";
+  const scope = filtered && !allTraffic
+    ? "仅高亮流量达到本窗口峰值 1% 的方向（≥ " + amount(cutoff) + "）"
+    : "未采集端口仅显示连接关系";
   return (
     `<button id="overlay" aria-pressed="${overlay}">${overlay ? "隐藏流量" : "叠加本次流量"}</button>` +
-    coverage +
-    view
+    toggle + (overlay ? `<small>本窗口采集 ${count} 个 UB 端口 · ${scope}</small>` : "") + view
   );
 }
 windows.forEach((w, i) =>
@@ -63,7 +71,7 @@ for (const [side, id] of [
   ["pcie", "pciEvent"],
   ["sllc", "linkEvent"],
 ]) {
-  const keys = windows[0].rows.filter((r) => r.side === side).flatMap(events);
+  const keys = (separateRuns ? windows : [windows[0]]).flatMap(w => w.rows.filter(r => r.side === side).flatMap(events));
   for (const key of new Set(keys.map((k) => k.slice(3))))
     el(id).add(new Option(names[side] + " · " + key, key));
   el(id).hidden = !keys.length;
@@ -91,7 +99,8 @@ function describe(row) {
     "   TX " +
     unit(row.side, rate(row, "tx")) +
     "   RX " +
-    unit(row.side, rate(row, "rx"))
+    unit(row.side, rate(row, "rx")) +
+    (isPMU(row.side) ? "" : " · " + portProtocol(row))
   );
 }
 const natural = (a, b) => a.localeCompare(b, "en", { numeric: true });
@@ -183,6 +192,19 @@ function compare(rows) {
 }
 // Draw only observed UB endpoints. PCI ancestry stays separate from transfer attribution.
 // Keep application payload separate from the two counters observing one transfer.
+function modeAvailable(view) {
+  const w = windows[selected];
+  switch (view) {
+    case "flow": return hasFlows && (!separateRuns || w.nds || w.flows?.length);
+    case "physical": return canDraw;
+    case "matrix": return !staticTopology && !countsOnly(w);
+    case "overview": return showOverview;
+    case "lanes": return !separateRuns && windows.length > 1;
+    case "compare": return !separateRuns && baselines.length >= 2;
+    default: return false;
+  }
+}
+
 function renderViews() {
   const simple = mode === "flow" || mode === "overview" || mode === "physical";
   el("explore").classList.toggle("simple", simple);
@@ -194,18 +216,11 @@ function renderViews() {
   el("units").hidden = mode !== "matrix";
   el("compareSort").hidden = mode !== "compare";
   el("metric").hidden = simple || mode === "lanes";
-  for (const id of ["pciEvent", "linkEvent"]) el(id).hidden = simple || !el(id).options.length;
+  for (const [id, side] of [["pciEvent", "pcie"], ["linkEvent", "sllc"]])
+    el(id).hidden = simple || !windows[selected].rows.some(r => r.side === side);
   for (const b of document.querySelectorAll("[data-mode]")) {
     const v = b.dataset.mode;
-    b.hidden =
-      (v === "flow" && !hasFlows) ||
-      (separateRuns && ["compare", "lanes"].includes(v)) ||
-      (countsOnly(windows[selected]) && v === "matrix") ||
-      (v === "physical" && !canDraw) ||
-      (v === "overview" && !showOverview) ||
-      (v === "lanes" && windows.length < 2) ||
-      (v === "matrix" && staticTopology) ||
-      (v === "compare" && baselines.length < 2);
+    b.hidden = !modeAvailable(v);
     b.classList.toggle("active", mode === v);
   }
   const frame = el("visual");
@@ -237,12 +252,15 @@ function selectWindow(i) {
   const previous = selected;
   selected = Number(i);
   if (separateRuns && selected !== previous) {
+    allTraffic = false;
     chosenFlow = "";
     focusDevice = null;
     overlay = true;
     showMesh = false;
     el("filter").value = "";
-    mode = sceneMode(windows[selected]);
+    if (!modeAvailable(mode)) {
+      mode = [sceneMode(windows[selected]), "physical", "flow", "matrix"].find(modeAvailable);
+    }
   }
   if (baselines[el("reference").selectedIndex] === windows[selected] && previous !== selected)
     el("reference").selectedIndex = baselines.indexOf(windows[previous]);
@@ -261,9 +279,10 @@ el("window").onchange = (e) => {
   selectWindow(e.target.value);
   if (separateRuns) location.hash = "scene-" + (selected + 1);
 };
-function openScene() {
+function openScene(initial = false) {
   const index = Number(location.hash.match(/^#scene-(\d+)$/)?.[1]) - 1;
   if (!separateRuns || !windows[index]) return false;
+  if (initial) mode = sceneMode(windows[index]);
   selectWindow(index);
   return true;
 }
@@ -303,6 +322,12 @@ el("visual").onclick = (e) => {
   if (e.target.dataset.reverse) {
     chosenFlow = e.target.dataset.reverse;
     renderViews();
+    return;
+  }
+  if (e.target.id === "allTraffic") {
+    allTraffic = !allTraffic;
+    renderViews();
+    el("allTraffic").focus({preventScroll:true});
     return;
   }
   if (e.target.id === "overlay") {

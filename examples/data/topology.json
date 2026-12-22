@@ -629,6 +629,192 @@
         536870912,
         1073741824
       ]
+    },
+    {
+      "a": "host:1:1:6",
+      "b": "npu:0:1:0",
+      "rounds": 2,
+      "payloads": [
+        536870912,
+        1073741824
+      ]
+    },
+    {
+      "a": "host:1:1:4",
+      "b": "npu:1:1:0",
+      "rounds": 2,
+      "payloads": [
+        536870912,
+        1073741824
+      ]
+    },
+    {
+      "a": "host:1:1:2",
+      "b": "npu:2:1:0",
+      "rounds": 2,
+      "payloads": [
+        536870912,
+        1073741824
+      ]
+    },
+    {
+      "a": "host:1:1:0",
+      "b": "npu:3:1:0",
+      "rounds": 2,
+      "payloads": [
+        536870912,
+        1073741824
+      ]
+    },
+    {
+      "a": "host:0:1:6",
+      "b": "npu:4:1:0",
+      "rounds": 2,
+      "payloads": [
+        536870912,
+        1073741824
+      ]
+    },
+    {
+      "a": "host:0:1:4",
+      "b": "npu:5:1:0",
+      "rounds": 2,
+      "payloads": [
+        536870912,
+        1073741824
+      ]
+    },
+    {
+      "a": "host:0:1:2",
+      "b": "npu:6:1:0",
+      "rounds": 2,
+      "payloads": [
+        536870912,
+        1073741824
+      ]
+    },
+    {
+      "a": "host:0:1:0",
+      "b": "npu:7:1:0",
+      "rounds": 2,
+      "payloads": [
+        536870912,
+        1073741824
+      ]
     }
-  ]
+  ],
+  "nvme_details": {
+    "nvme3": {
+      "numa": 2,
+      "model": "HWE72P453T8L007N",
+      "speed": "32.0 GT/s PCIe",
+      "width": "4"
+    },
+    "nvme1": {
+      "numa": 2,
+      "model": "HWE72P453T8L007N",
+      "speed": "32.0 GT/s PCIe",
+      "width": "4"
+    },
+    "nvme2": {
+      "numa": 2,
+      "model": "HWE72P453T8L007N",
+      "speed": "32.0 GT/s PCIe",
+      "width": "4"
+    },
+    "nvme0": {
+      "numa": 2,
+      "model": "HWE72P453T8L007N",
+      "speed": "32.0 GT/s PCIe",
+      "width": "4"
+    }
+  },
+  "numa": {
+    "0": {
+      "socket": 0,
+      "distances": [
+        10,
+        15,
+        20,
+        20
+      ]
+    },
+    "1": {
+      "socket": 0,
+      "distances": [
+        15,
+        10,
+        20,
+        20
+      ]
+    },
+    "2": {
+      "socket": 1,
+      "distances": [
+        20,
+        20,
+        10,
+        15
+      ]
+    },
+    "3": {
+      "socket": 1,
+      "distances": [
+        20,
+        20,
+        15,
+        10
+      ]
+    }
+  },
+  "pcie_ports": {
+    "0000:a0:08.0": {
+      "max_rate": 32,
+      "max_width": 4,
+      "current_rate": 32,
+      "current_width": 4
+    },
+    "0000:a0:0a.0": {
+      "max_rate": 32,
+      "max_width": 4,
+      "current_rate": 32,
+      "current_width": 4
+    },
+    "0000:a0:0c.0": {
+      "max_rate": 32,
+      "max_width": 4,
+      "current_rate": 32,
+      "current_width": 4
+    },
+    "0000:a0:0e.0": {
+      "max_rate": 32,
+      "max_width": 4,
+      "current_rate": 32,
+      "current_width": 4
+    },
+    "0000:a3:00.0": {
+      "max_rate": 32,
+      "max_width": 4,
+      "current_rate": 32,
+      "current_width": 4
+    },
+    "0000:a4:00.0": {
+      "max_rate": 32,
+      "max_width": 4,
+      "current_rate": 32,
+      "current_width": 4
+    },
+    "0000:a5:00.0": {
+      "max_rate": 32,
+      "max_width": 4,
+      "current_rate": 32,
+      "current_width": 4
+    },
+    "0000:a6:00.0": {
+      "max_rate": 32,
+      "max_width": 4,
+      "current_rate": 32,
+      "current_width": 4
+    }
+  }
 }

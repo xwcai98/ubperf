@@ -10,7 +10,7 @@ from ubperf import topology
 from ubperf.topology.calibration import calibrate
 from ubperf.topology.coverage import coverage, uncalibrated
 from ubperf.topology.inventory import device_topology
-from ubperf.topology.locality import locality, validate_locality
+from ubperf.topology.locality import locality, nvme_details, validate_locality
 from ubperf.topology.matching import paired
 
 PAYLOAD = 10000 * 65536
@@ -109,6 +109,7 @@ class Split(unittest.TestCase):
         self.assertEqual(uncalibrated([(2, 2)], self.base["links"]), [(2, 2)])
         updated = self.calibrate(second)
         self.assertEqual(coverage(updated)["host"]["complete"], 1)
+        self.assertEqual(coverage(updated)["host"]["port_pairs"], 2)
         self.assertEqual(updated["failures"], [])
         self.assertFalse(uncalibrated([(2, 2)], updated["links"]))
 
@@ -156,6 +157,18 @@ class Split(unittest.TestCase):
 
 
 class Locality(unittest.TestCase):
+    def test_nvme_controller_with_two_namespaces(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ctrl = Path(tmp) / "class/nvme/nvme0"
+            (ctrl / "device").mkdir(parents=True)
+            for namespace in ("nvme0n1", "nvme0n2"):
+                (ctrl / namespace).mkdir()
+            (ctrl / "model").write_text("Test SSD")
+            (ctrl / "device/numa_node").write_text("-1")
+            self.assertEqual(nvme_details(["nvme0"], Path(tmp)), {"nvme0": {"model": "Test SSD"}})
+            (ctrl / "device/numa_node").write_text("2")
+            self.assertEqual(nvme_details(["nvme0"], Path(tmp))["nvme0"]["numa"], 2)
+
     def test_nic_on_cpu_with_inactive_port(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

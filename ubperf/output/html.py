@@ -20,18 +20,19 @@ def html(path, windows, comparisons=(), topology=None):
     if topology is not None:
         from ubperf.topology.coverage import coverage
         from ubperf.topology.inventory import validate
+        from ubperf.topology.pcie import paths
 
         validate(topology)
         inventory = {
             "ports": topology["ports"],
             "coverage": coverage(topology),
+            "pcie_paths": paths(topology),
             "ub_pairs": topology.get("ub_pairs", []),
             "links": [{"a": link["a"], "b": link["b"]} for link in topology["links"]],
         }
-        if topology.get("numa"):
-            inventory["numa"] = topology["numa"]
-        if topology.get("nics"):
-            inventory["nics"] = topology["nics"]
+        for key in ("numa", "nics", "nvme", "nvme_details"):
+            if topology.get(key):
+                inventory[key] = topology[key]
     payload = {"windows": windows, "references": comparisons, "inventory": inventory}
     data = json.dumps(payload, allow_nan=False).replace("<", "\\u003c")
     save(path, lambda out: out.write(template.replace("__WINDOWS__", data)))

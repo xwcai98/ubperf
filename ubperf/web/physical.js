@@ -18,6 +18,10 @@ const topologySymbols = (() => {
      <path d="M-17 -8h5v6h-5z M-17 1h5v6h-5z M12 -8h5v6h-5z M12 1h5v6h-5z M-13 13v4h21v-4 M-8 13v4 M-3 13v4 M2 13v4"/>
      <path d="M-4 -5h8v8h-8z" fill="currentColor"/>
     </g>
+    <g id="ssdIcon" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <rect x="-21" y="-10" width="39" height="20" rx="3"/>
+      <path d="M-16 -5h9V5h-9z M-3 -5h9V5h-9z M11 -5h3v4h-3z M11 2h3v3h-3z M18 -6h4v4h-4 M18 1h4v5h-4"/>
+    </g>
     <g id="nicIcon" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
       <path d="M-24 -17h5v34 M-19 -13h40v24h-40 M-10 11v5h22v-5"/>
       <path d="M-6 12v3 M-2 12v3 M2 12v3 M6 12v3"/>
@@ -30,7 +34,7 @@ const topologySymbols = (() => {
 })();
 
 // Device placement is schematic. A card number alone never establishes a port pair.
-function deviceLayout(chips, cards, pairs, device) {
+function deviceLayout(chips, cards, pairs, device, diskWidths, rowHeight = 480) {
   // Only a unique calibrated neighbor establishes a group.
   const groups = new Map(chips.map((cpu) => [cpu, []]));
   for (const card of cards) {
@@ -57,7 +61,7 @@ function deviceLayout(chips, cards, pairs, device) {
     const panels = [chips[0], null, chips[1]].map(cpu => {
       const ns = groups.get(cpu);
       const left = width;
-      const size = Math.max(cpu ? 220 : 160, ns.length * 138);
+      const size = Math.max(cpu ? 220 : 160, ns.length * 138, diskWidths.get(cpu) || 0);
       widths.set(cpu, size);
       width += size;
       if (cpu) {
@@ -82,7 +86,7 @@ function deviceLayout(chips, cards, pairs, device) {
   const panels = blocks
     .map(([cpu, ns], i) => {
       const left = (i % columns) * cell,
-        top = Math.floor(i / columns) * 480;
+        top = Math.floor(i / columns) * rowHeight;
       if (cpu) {
         x.set(cpu, left + cell / 2);
         y.set(cpu, top);
@@ -101,7 +105,7 @@ function deviceLayout(chips, cards, pairs, device) {
     panels,
     hostWidth: cell,
     width: cell * columns + (rows > 1 ? 64 : 0),
-    lastY: Math.max(0, rows - 1) * 480,
+    lastY: Math.max(0, rows - 1) * rowHeight,
   };
 }
 
@@ -157,6 +161,94 @@ function nicInfo(nic, numa) {
   return rows.map(text => `<div>${text}</div>`).join("");
 }
 
+function pcieDetails(hops) {
+  if (!hops.length) return "缺少 PCIe 上游端口信息";
+  return hops.map((hop, i) => {
+    const shared = hop.shared.length > 1 ? " · 共享上行：" + hop.shared.join("、") : "";
+    const demand = hop.downstream
+      ? " · 已发现的下行链路合计 " + hop.downstream.toFixed(2) + " GB/s" +
+        (hop.downstream > hop.capacity ? "，超过上行理论带宽" : "") : "";
+    const capacity = hop.capacity ? " · 理论单向 " + hop.capacity.toFixed(2) + " GB/s" : "";
+    return (i ? "交换机上行 " : "SSD ") + hop.down + " 最高 " + hop.device +
+      "　↔　实际 " + hop.actual + capacity + "　↔　上游端口 " + hop.up +
+      " 最高 " + hop.port + " · " + hop.status + shared + demand;
+  }).join("\n");
+}
+
+// PCI ancestry comes from sysfs. NUMA identifies the local CPU, not a UB route.
+function storageView(topology, windowData, focus, layout) {
+  const { x, y, widths, hostWidth, width } = layout;
+  const { svgText: text } = topologySymbols;
+  const names = Object.keys(topology?.nvme || {}).sort(natural);
+  const groups = new Map();
+  for (const id of names) {
+    const node = topology.nvme_details?.[id]?.numa;
+    const cpu = "host:" + topology.numa?.[node]?.socket;
+    const group = x.has(cpu) ? cpu : null;
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(id);
+  }
+  let height = 0, details = "", owner = null;
+  const lines = [], icons = [];
+  const title = document.createElement("span");
+  // Unassigned controllers occupy a separate strip above all assigned groups.
+  for (const [cpu, ids] of [...groups].sort(([a], [b]) => Number(!a) - Number(!b))) {
+    const span = cpu ? widths?.get(cpu) ?? hostWidth : width;
+    const center = cpu ? x.get(cpu) : width / 2;
+    const cols = Math.min(ids.length, Math.max(1, Math.floor(span / 100)));
+    const step = Math.min(144, span / cols);
+    const base = cpu ? y.get(cpu) : 0;
+    const rows = Math.ceil(ids.length / cols);
+    const offset = cpu ? 0 : height;
+    height = Math.max(height, rows * 140 + 8 + offset);
+    ids.forEach((id, i) => {
+      const path = topology.nvme[id], bdf = path.at(-1);
+      const info = topology.nvme_details?.[id] || {};
+      const hops = topology.pcie_paths?.[id] || [];
+      const cx = center + (i % cols - (cols - 1) / 2) * step;
+      const cy = base - 100 - Math.floor(i / cols) * 140 - offset;
+      const active = focus === id, measured = windowData?.nds?.nvme === id;
+      const highlight = active || (cpu && focus === cpu) || measured;
+      const color = measured ? "var(--traffic)" : highlight ? "var(--ssd)" : "var(--idle)";
+      const pmu = windowData?.rows?.find(r => r.side === "pcie" && r.port.endsWith("@" + bdf));
+      const counts = pmu ? events(pmu).map(k => k + " " + fmt(pmu[k], 0)) : [];
+      title.textContent = [id, info.model, info.speed, info.width && "×" + info.width,
+        info.numa != null && "NUMA " + info.numa, cpu ? "CPU " + cpu.slice(5) : "CPU 归属未知",
+        "PCIe " + path.join(" → "), ...counts].filter(Boolean).join(" · ") + "\n" + pcieDetails(hops);
+      if (active) {
+        details = title.innerHTML.replaceAll("\n", "<br>");
+        owner = cpu;
+      }
+      if (cpu) {
+        const lane = cx + step / 2 - 2;
+        const route = i < cols ? `M${cx} ${cy + 32} V${base + 9}`
+          : `M${cx} ${cy + 32} v44 H${lane} V${base - 9} h-16 V${base + 9}`;
+        if (measured) {
+          const read = windowData.nds.operation === "read";
+          const axis = i < cols ? cx : lane;
+          icons.push(`<path class="ssd-direction" transform="translate(${axis} ${base - 11}) rotate(${read ? 0 : 180})"
+            d="M-7 -5L0 6L7 -5Z" fill="${color}"><title>NDS ${read ? "读向 Host" : "从 Host 写入"}</title></path>`);
+        }
+        lines.push(`<path class="ssd-link" data-cpu="${cpu}" d="${route}" fill="none"
+          stroke="${color}" stroke-width="${measured ? 4 : highlight ? 2.5 : 1.5}">
+          <title>点击 ${id} 查看 PCIe 详情</title></path>`);
+      }
+      icons.push(`<g class="ssd" data-muted="${!!windowData?.paths?.length && !highlight}" data-workload="${measured}" data-device="${id}" role="button" tabindex="0" aria-pressed="${active}"
+        aria-label="SSD ${id}" transform="translate(${cx} ${cy})">
+        <title>点击 ${id} 查看 PCIe 详情</title>
+        <rect x="-46" y="-32" width="92" height="64" rx="8" fill="var(--surface)"
+          stroke="${color}" stroke-width="${highlight ? 2.5 : 1}"/>
+        <use href="#ssdIcon" y="-15" color="var(--ssd)"/>
+        ${text(0, 7, id, 13, "var(--ssd)", 700)}
+        ${text(0, 23, bdf.slice(5), 11, "#475772")}
+        <rect x="-46" y="47" width="92" height="23" rx="5" fill="#edf4fb" stroke="#9fb5ca"/>
+        ${text(0, 62, !cpu ? "CPU 未知" : hops.length > 1 ? "交换机下行口" : "PCIe 上游口", 11, "#335674", 600)}
+      </g>`);
+    });
+  }
+  return { count: names.length, height, details, owner, svg: lines.join("") + icons.join("") };
+}
+
 function coverageSummary(topology) {
   const stats = topology?.coverage;
   if (!stats) return "";
@@ -165,7 +257,8 @@ function coverageSummary(topology) {
   for (const [kind, title] of [["peer", "NPU ↔ NPU"], ["host", "Host ↔ NPU"]]) {
     const group = stats[kind];
     if (!group.total) continue;
-    labels.push(title + " 已标定 " + group.complete + "/" + group.total);
+    labels.push(title + " 设备对 " + group.complete + "/" + group.total +
+      " · 已标定 " + group.port_pairs + " 对端口");
     for (const {a, b, partial, reason} of group.pending) {
       const source = kind === "host" ? "Host" : "NPU " + a;
       const detail = document.createElement("span");
@@ -216,6 +309,17 @@ function physicalView(topology, windowData, focus, showAll) {
   const hot = windowData?.paths?.[0];
   const selected = focus || (hot && device(hot.source)) || cards[0] || chips[0];
   const connects = (e) => [device(e.a), device(e.b)].includes(selected);
+  const diskWidths = new Map();
+  for (const info of Object.values(topology?.nvme_details || {})) {
+    const cpu = "host:" + topology.numa?.[info.numa]?.socket;
+    diskWidths.set(cpu, Math.min(540, (diskWidths.get(cpu) || 0) + 110));
+  }
+  let layout = deviceLayout(chips, cards, calibratedHosts, device, diskWidths);
+  let storage = storageView(topology, windowData, focus, layout);
+  if (storage.height && layout.lastY) {
+    layout = deviceLayout(chips, cards, calibratedHosts, device, diskWidths, 480 + storage.height);
+    storage = storageView(topology, windowData, focus, layout);
+  }
   const {
     x,
     y: row,
@@ -224,7 +328,7 @@ function physicalView(topology, windowData, focus, showAll) {
     hostWidth,
     widths,
     lastY,
-  } = deviceLayout(chips, cards, calibratedHosts, device);
+  } = layout;
   const hostLinks = links.filter((e) => e.a.startsWith("host:"));
   const peerLinks = links.filter((e) => e.a.startsWith("npu:"));
   const mapped = new Set(peerLinks.map(e => key(device(e.a), device(e.b))));
@@ -255,38 +359,30 @@ function physicalView(topology, windowData, focus, showAll) {
     const w = cpu ? (widths?.get(d) ?? hostWidth) - 18 : 116;
     const active = links.some((e) => e.flows.length && [device(e.a), device(e.b)].includes(d));
     const reachable = nics[selected]?.ub_npus.includes(Number(d.split(":")[1])) && !cpu;
-    const border = d === selected || reachable ? "#086bbc" : active ? "#069b80" : "#c7d6e3";
-    const fill = cpu ? "#143753" : active ? "#e8f8f3" : "#f6f9fc";
-    const ink = cpu ? "#ffffff" : active ? "#006556" : "#32516b";
+    const picked = d === focus || d === storage.owner || reachable;
+    const border = active ? "var(--traffic)" : picked ? "var(--device)" : "var(--idle)";
+    const fill = "var(--surface)", ink = "var(--device)";
     const icon = cpu ? -63 : 0;
     const title = cpu
       ? svgText(0, 6, name(d), 19, ink, 700)
       : svgText(0, 26, name(d), 16, ink, 700);
-    return `<g class="hw" data-device="${d}" tabindex="0" role="button" aria-label="${name(d)}" transform="translate(${cx} ${cy})">
-      <rect x="${-w / 2}" y="${cpu ? -32 : -44}" width="${w}" height="${cpu ? 64 : 88}" rx="10" fill="${fill}" stroke="${border}" stroke-width="${d === selected ? 3 : 1.5}"/>
+    return `<g class="hw" data-muted="${!!hot && !active && !picked}" data-active="${active}" data-device="${d}" tabindex="0" role="button" aria-label="${name(d)}" transform="translate(${cx} ${cy})">
+      <rect x="${-w / 2}" y="${cpu ? -32 : -44}" width="${w}" height="${cpu ? 64 : 88}" rx="10" fill="${fill}" stroke="${border}" stroke-width="${d === focus ? 3 : active ? 2.5 : 1.5}"/>
       <use href="#${cpu ? "cpu" : "npu"}Icon" x="${icon}" y="${cpu ? 0 : -11}" color="${ink}"/>${title}</g>`;
   }
   function style(e) {
     if (e.kind === "device") {
-      return {color: "#157b93", size: 1.7, dash: 'stroke-dasharray="9 4 2 4"',
+      return {color: "var(--nic)", size: 1.7, dash: 'stroke-dasharray="9 4 2 4"',
         tip: name(e.a) + " ↔ " + name(e.b) + " · UB 可达，端口待标定"};
     }
     const f = e.flows[0],
       active = !!f;
-    const color =
-      e.kind === "mismatch"
-        ? "#b55809"
-        : e.kind === "candidate"
-          ? "#8057c8"
-          : active
-            ? "#00816e"
-            : focus && connects(e)
-              ? "#387bb6"
-              : "#adbfce";
+    const color = e.kind === "mismatch" ? "var(--mismatch)"
+      : active ? "var(--traffic)" : focus && connects(e) ? "#647f9b" : "var(--idle)";
     const size = active ? 2 + 3 * Math.sqrt(f.tx / peak) : 1.6;
     const dash = e.kind === "candidate" ? 'stroke-dasharray="6 4"' : "";
     const tip = e.flows
-      .map((v) => v.source + " → " + v.target + " · TX " + amount(v.tx) + " / RX " + amount(v.rx))
+      .map((v) => v.source + " → " + v.target + " · TX " + amount(v.tx) + " / RX " + amount(v.rx) + " · " + pathProtocol(rows, v))
       .join(" | ");
     return { color, size, dash, tip: tip || e.a + " ↔ " + e.b };
   }
@@ -317,15 +413,51 @@ function physicalView(topology, windowData, focus, showAll) {
           ${flow ? arrow(lane, (from + to) / 2 + 120, (flow.source === e.a) === to > from ? 90 : -90, s.color) : ""}</g>`;
       }
       const mid = (start + end) / 2;
+      const flow = e.flows[0];
+      const npuDir = flow?.source === e.b ? "tx" : "rx";
+      const tag = protocol(rows.get(e.b), npuDir).label;
+      const text = flow && tag.length <= 5 ? amount(flow.tx) + " · " + tag : tag;
+      const compact = groupLinks.length > 1 || spanWidth / same.length <= 120;
+      const caption = !flow ? "" : compact
+        ? `<g class="host-protocol"><rect x="${mid - 26}" y="124" width="52" height="18" rx="4" fill="white"/>${svgText(mid, 137, tag, 11, s.color, 700)}</g>`
+        : `<rect x="${mid - 60}" y="124" width="120" height="19" rx="5" fill="white"/>${svgText(mid, 137, text, 11, s.color, 600)}`;
       return `<g transform="translate(0 ${row.get(device(e.a))})"><title>${s.tip}</title>${line("M" + start + " 96 C" + start + " 122 " + end + " 114 " + end + " 142", s)}
       ${svgText(start, 89, label(e.a), 12, "#37566e", 600)}${svgText(end, 157, label(e.b), 12, "#37566e", 600)}
-      ${e.flows.length ? arrow(mid, 118, e.flows[0].source === e.a ? 90 : -90, s.color) : ""}</g>`;
+      ${flow ? arrow(mid, 114, flow.source === e.a ? 90 : -90, s.color) : ""}${caption}</g>`;
     })
     .join("");
   const span = (e) => Math.abs(x.get(device(e.a)) - x.get(device(e.b)));
   const compact = visible.length <= 4;
   const lanes = [...visible].sort((a, b) => span(a) - span(b));
-  const depth = (e) => (compact ? 62 + 46 * lanes.indexOf(e) : 50 + (110 * span(e)) / width);
+  // Reserve label space only for measured links. Nearby midpoints use separate levels.
+  const badges = [];
+  const levels = new Map();
+  for (const e of lanes) {
+    const f = e.flows[0];
+    if (!f) continue;
+    const a = x.get(device(e.a)), b = x.get(device(e.b));
+    const from = row.get(device(e.a)), to = row.get(device(e.b));
+    const start = a + (compact ? Math.sign(b - a) * (12 - 12 * lanes.indexOf(e)) : 0);
+    const base = a <= b ? from : to;
+    const mid = from === to ? (start + b) / 2 : (Math.min(a, b) + width - 50) / 2;
+    const tag = protocol(rows.get(f.source), "tx").label;
+    const half = tag.includes("+") ? 80 : 56;
+    let y = compact ? 62 + 46 * lanes.indexOf(e) : 54 + Math.round(span(e) / width * 4) * 10;
+    while (badges.some(p =>
+      p.row === base && Math.abs(p.mid - mid) < p.half + half + 6 && Math.abs(p.y - y) < 46
+    ))
+      y += 46;
+    levels.set(e, y);
+    badges.push({e, mid, half, y, tag, row: base});
+  }
+  const depth = (e) => levels.get(e) ?? (compact ? 62 + 46 * lanes.indexOf(e) : 50 + (110 * span(e)) / width);
+  const captions = badges.map(({e, mid, half, y, tag, row}) => {
+    const f = e.flows[0], s = style(e);
+    const direction = f.source.split(":")[1] + " → " + f.target.split(":")[1];
+    return `<g class="peer-caption" transform="translate(${mid} ${bottom + row + y})">
+      <title>${s.tip}</title><rect x="${-half}" y="-19" width="${2*half}" height="38" rx="6" fill="white" stroke="${s.color}"/>
+      ${svgText(0,-4,direction + " · " + tag,12,s.color,700)}${svgText(0,12,amount(f.tx),12,s.color,600)}</g>`;
+  }).join("");
   const paths = visible
     .sort((a, b) => a.flows.length - b.flows.length || span(b) - span(a))
     .map((e) => {
@@ -336,7 +468,7 @@ function physicalView(topology, windowData, focus, showAll) {
       const from = row.get(device(e.a)),
         to = row.get(device(e.b));
       if (from !== to) {
-        const offset = 32 + Math.min(110, span(e) / 10);
+        const offset = levels.get(e) ?? (32 + Math.min(110, span(e) / 10));
         const lane = width - 50 + (lanes.indexOf(e) % 10) * 4;
         const source = bottom + from + offset,
           target = bottom + to + offset;
@@ -364,13 +496,7 @@ function physicalView(topology, windowData, focus, showAll) {
           b +
           " " +
           bottom;
-      const f = e.flows[0],
-        mid = ((compact ? start : a) + b) / 2;
-      const badge =
-        f && visible.length <= 4
-          ? `<rect x="${mid - 38}" y="${y - 11}" width="76" height="22" rx="5" fill="white" stroke="${s.color}"/>${svgText(mid, y + 4, amount(f.tx), 12, s.color, 700)}`
-          : "";
-      return `<g class="peer-link peer-${e.kind}" transform="translate(0 ${from})"><title>${s.tip}</title>${line(path, s)}${badge}${f ? arrow(mid + (f.source === e.a ? 1 : -1) * (badge ? 46 : 0), y, f.source === e.a ? 0 : 180, s.color) : ""}</g>`;
+      return `<g class="peer-link peer-${e.kind}" transform="translate(0 ${from})"><title>${s.tip}</title>${line(path, s)}</g>`;
     })
     .join("");
   const pinLabels = cards
@@ -410,7 +536,7 @@ function physicalView(topology, windowData, focus, showAll) {
       const y1 = cy - 37;
       const bend = cardBottom + 46;
       const d = `M${start} ${y0} C${start} ${bend} ${end} ${bend} ${end} ${y1}`;
-      nicLinks.push(`<path class="nic-link" d="${d}" fill="none" stroke="#157b93"
+      nicLinks.push(`<path class="nic-link" d="${d}" fill="none" stroke="var(--nic)"
         stroke-width="2" stroke-dasharray="9 4 2 4" stroke-linecap="round">
         <title>${name(card)} ↔ ${id} · UB 可达，未标定端口</title></path>`);
     });
@@ -422,15 +548,15 @@ function physicalView(topology, windowData, focus, showAll) {
       sockets.some(socket => selected === "host:" + socket);
     const states = [...new Set(interfacesInfo.flatMap(p => p.states))];
     const location = [...sockets.map(socket => "CPU " + socket), ...states].join(" · ");
-    const border = active ? "#086bbc" : related ? "#30878c" : "#b7cbd8";
-    const ink = active ? "#0a508d" : "#175963";
+    const border = active || related ? "var(--nic)" : "var(--idle)";
+    const ink = "#0e7490";
     const ports = interfaces.join(" · ");
     const caption = ports.length > 22 ? interfaces.length + " 个接口" : ports;
-    return `<g class="hw nic" data-device="${id}" tabindex="0" role="button" aria-pressed="${active}"
+    return `<g class="hw nic" data-muted="${!!hot && !active && !related}" data-device="${id}" tabindex="0" role="button" aria-pressed="${active}"
       aria-label="${id} ${ports}" transform="translate(${cx} ${cy})">
       <title>${id} · ${ports} · UB 可达 ${ub_npus.length} 张 NPU</title>
-      <rect x="-108" y="-37" width="216" height="74" rx="10" fill="${active ? "#e3f1ff" : "#edf8f8"}" stroke="${border}" stroke-width="${active ? 3 : 1.5}"/>
-      <use href="#nicIcon" x="-69" color="${ink}"/>
+      <rect x="-108" y="-37" width="216" height="74" rx="10" fill="var(--surface)" stroke="${border}" stroke-width="${active ? 3 : 1.5}"/>
+      <use href="#nicIcon" x="-69" color="var(--nic)"/>
       ${svgText(27, location ? -13 : caption ? -4 : 6, id, 17, ink, 700)}
       ${svgText(27, location ? 5 : 17, caption, 12, ink, 500)}
       ${location ? svgText(27, 23, location, 12, "#526e82") : ""}</g>`;
@@ -447,7 +573,7 @@ function physicalView(topology, windowData, focus, showAll) {
           !r && topology?.ports[p] === "down"
             ? "链路断开"
             : r
-              ? "TX " + amount(r.tx_business_bytes) + " / RX " + amount(r.rx_business_bytes)
+              ? "TX " + amount(r.tx_business_bytes) + " / RX " + amount(r.rx_business_bytes) + " · " + portProtocol(r)
               : topology?.ports[p] === "up"
                 ? "链路正常"
                 : "未采集";
@@ -457,7 +583,7 @@ function physicalView(topology, windowData, focus, showAll) {
     })
     .join("");
   const hint = windowData?.rows?.length
-    ? "点击端口查看对端和收发量。"
+    ? "点击端口查看对端、收发量和协议包数。"
     : "点击端口查看对端和链路状态。";
   const message =
     focus && !links.some(connects)
@@ -475,19 +601,22 @@ function physicalView(topology, windowData, focus, showAll) {
             "　TX " +
             amount(hot.tx) +
             "　RX " +
-            amount(hot.rx)
+            amount(hot.rx) + "　" + pathProtocol(rows, hot)
           : "点击设备查看端口。" + hint;
   const nic = nics[selected];
   const nicCount = Object.keys(nics).length;
-  const details = nic
+  const details = storage.details
+    ? `<div id="pinInfo" role="status">${storage.details}</div>`
+    : nic
     ? `<div id="pinInfo" role="status">${selected}　${nic.interfaces.join(" · ")}　UB 可达：${nic.ub_npus.map(id => "NPU " + id).join("、") || "未报告"}${nicInfo(nic, topology.numa)}</div>`
     : `<div id="pinInfo" role="status">${message}</div>
        <div class="wireScroll"><div class="portbox"><strong>${name(selected)}</strong><div>${controls}</div></div></div>`;
-  return `<div class="wiring"><div class="wirehead"><h2>${chips.length} CPU　${cards.length} NPU${nicCount ? "　" + nicCount + " NIC" : ""}</h2>${windowData?.rows?.length ? `<small>实线 已标定　<span style="color:#8057c8">虚线 候选</span>　<span style="color:#00816e">箭头 主流量方向</span>　<span style="color:#b55809">橙色 计数偏差超过 2%</span></small>` : "<small>按标定连接分组 · 点击 NPU 展开卡间连接</small>"}
-    ${nicCount || peerLinks.some(e => e.kind === "device") ? '<small style="color:#157b93">蓝色点划线 · UB 可达，端口待标定</small>' : ""}
+  return `<div class="wiring"><div class="wirehead"><h2>${chips.length} CPU　${cards.length} NPU${nicCount ? "　" + nicCount + " NIC" : ""}${storage.count ? "　" + storage.count + " NVMe 控制器" : ""}</h2>${windowData?.rows?.length ? `<small>实线 已标定　<span style="color:var(--traffic-text)">虚线 候选</span>　<span style="color:var(--traffic-text)">箭头 主流量方向</span>　<span style="color:#a34b08">橙色 计数偏差超过 2%</span></small>` : "<small>按标定连接分组 · 点击 NPU 展开卡间连接</small>"}
+    ${nicCount || peerLinks.some(e => e.kind === "device") ? '<small style="color:#0e7490">青蓝色点划线 · UB 可达，端口待标定</small>' : ""}
     <button ${peerLinks.length ? "" : "hidden"} id="mesh" class="push" aria-pressed="${showAll}">${showAll ? "收起卡间连线" : "全部卡间连线 (" + peerLinks.length + ")"}</button></div>
     ${coverageSummary(topology)}
-    <div class="wireScroll"><svg style="min-width:${Math.max(920, width * 0.85)}px" viewBox="0 0 ${width} ${height}" role="group" aria-label="设备拓扑与端口连接">${icons}${panels}${nicLinks.join("")}${hostDrawing}${paths}${devices.map(node).join("")}${pinLabels}${nicNodes}</svg></div>
+    ${storage.count ? '<small>点击 SSD 查看 PCIe 链路详情</small>' : ""}
+    <div class="wireScroll"><svg style="min-width:${Math.max(920, width * 0.85)}px" viewBox="0 ${-storage.height} ${width} ${height + storage.height}" role="group" aria-label="设备拓扑与端口连接">${icons}${panels}${storage.svg}${nicLinks.join("")}${hostDrawing}${paths}${captions}${devices.map(node).join("")}${pinLabels}${nicNodes}</svg></div>
     ${nicMatrix(nics, cards, selected)}
     ${details}${localityTable(topology, selected)}</div>`;
 }

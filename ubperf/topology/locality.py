@@ -50,7 +50,41 @@ def locality(nics, root=Path("/sys")):
     return nodes
 
 
+def nvme_details(routes, root=Path("/sys")):
+    """One PCIe endpoint per controller, regardless of namespace count."""
+    result = {}
+    for name in routes:
+        controller = root / "class/nvme" / name
+        device = controller / "device"
+        info = {}
+        node = read(device / "numa_node")
+        if node.isdecimal():
+            info["numa"] = int(node)
+        for key, path in (
+            ("model", controller / "model"),
+            ("speed", device / "current_link_speed"),
+            ("width", device / "current_link_width"),
+        ):
+            value = read(path)
+            if value and value != "Unknown":
+                info[key] = value
+        if info:
+            result[name] = info
+    return result
+
+
 def validate_locality(data):
+    details = data.get("nvme_details", {})
+    if not isinstance(details, dict):
+        raise ValueError("invalid NVMe metadata")
+    for name, info in details.items():
+        if (
+            name not in data.get("nvme", {})
+            or not isinstance(info, dict)
+            or ("numa" in info and (type(info["numa"]) is not int or info["numa"] < 0))
+            or any(not isinstance(info.get(k, ""), str) for k in ("model", "speed", "width"))
+        ):
+            raise ValueError("invalid NVMe controller")
     nodes = data.get("numa", {})
     if not isinstance(nodes, dict):
         raise ValueError("invalid NUMA inventory")
