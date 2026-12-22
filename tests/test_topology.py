@@ -8,10 +8,10 @@ from unittest.mock import patch
 from tests.samples import FIXTURES
 from ubperf import topology
 from ubperf.topology.calibration import calibrate
+from ubperf.topology.coverage import coverage, uncalibrated
 from ubperf.topology.inventory import device_topology
 from ubperf.topology.locality import locality, validate_locality
 from ubperf.topology.matching import paired
-from ubperf.topology.probe import uncalibrated
 
 PAYLOAD = 10000 * 65536
 HOST = ("host:0:1:5", "host:0:1:6")
@@ -99,6 +99,18 @@ class Split(unittest.TestCase):
             dict(a=NPU[0], b="npu:0:0:2"),
         ]
         self.assertEqual(uncalibrated([(0, 2), (1, 2), (0, 0), (2, 2)], links), [(1, 2), (0, 0)])
+
+    def test_partial_split_retry(self):
+        second = window([10200, 10400], [10401, 10201])
+        self.base = self.calibrate(second)
+        self.base["links"].pop()
+        self.base["failures"] = [dict(a=2, b=2, reason="busy")]
+        self.assertTrue(coverage(self.base)["host"]["pending"][0]["partial"])
+        self.assertEqual(uncalibrated([(2, 2)], self.base["links"]), [(2, 2)])
+        updated = self.calibrate(second)
+        self.assertEqual(coverage(updated)["host"]["complete"], 1)
+        self.assertEqual(updated["failures"], [])
+        self.assertFalse(uncalibrated([(2, 2)], updated["links"]))
 
     def test_single_path_error_boundary(self):
         rows = window([12500, 0], [12250, 0])["rows"]

@@ -24,7 +24,9 @@ def parser():
     quick.add_argument("--html")
     topo = sub.add_parser("topo", help="discover inventory and calibrate UB port pairs")
     commands = topo.add_subparsers(dest="action", required=True)
-    commands.add_parser("discover").add_argument("-o", "--output", default="topology.json")
+    discover = commands.add_parser("discover")
+    discover.add_argument("--refresh-from", help="refresh metadata while keeping calibrated links")
+    discover.add_argument("-o", "--output", default="topology.json")
     show = commands.add_parser("show")
     show.add_argument("inventory", nargs="?", default="topology.json")
     show.add_argument("--html", help="offline physical topology")
@@ -39,7 +41,9 @@ def parser():
     probe.add_argument("--kind", choices=("host", "peer", "both"), default="both")
     probe.add_argument("--dcmi")
     probe.add_argument("--dir", required=True)
-    probe.add_argument("--missing", action="store_true", help="skip calibrated device pairs")
+    probe.add_argument(
+        "--missing", action="store_true", help="retry missing, partial or failed device pairs"
+    )
     modes = {
         "list": "show the host inventory and NPU link states",
         "stat": "measure one command or a timed window",

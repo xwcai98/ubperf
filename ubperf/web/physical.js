@@ -157,6 +157,30 @@ function nicInfo(nic, numa) {
   return rows.map(text => `<div>${text}</div>`).join("");
 }
 
+function coverageSummary(topology) {
+  const stats = topology?.coverage;
+  if (!stats) return "";
+  const labels = [Object.keys(topology.ports).length + " 个 UB 端口"];
+  const rows = [];
+  for (const [kind, title] of [["peer", "NPU ↔ NPU"], ["host", "Host ↔ NPU"]]) {
+    const group = stats[kind];
+    if (!group.total) continue;
+    labels.push(title + " 已标定 " + group.complete + "/" + group.total);
+    for (const {a, b, partial, reason} of group.pending) {
+      const source = kind === "host" ? "Host" : "NPU " + a;
+      const detail = document.createElement("span");
+      detail.textContent = reason;
+      const state = partial ? "部分标定" : reason ? "待重试" : "未标定";
+      rows.push(`<li>${source} ↔ NPU ${b}　${state}　${detail.outerHTML}</li>`);
+    }
+  }
+  const {total, reachable} = stats.nic;
+  if (total) labels.push(`NIC ↔ NPU　UB 可达 ${reachable}/${total}（端口未标定）`);
+  const pending = rows.length
+    ? `<details><summary>待测 ${rows.length} 组</summary><ul>${rows.join("")}</ul></details>` : "";
+  return `<div class="coverage"><span>${labels.join("　·　")}</span>${pending}</div>`;
+}
+
 function physicalView(topology, windowData, focus, showAll) {
   const rows = new Map(
     (windowData?.rows || [])
@@ -462,6 +486,7 @@ function physicalView(topology, windowData, focus, showAll) {
   return `<div class="wiring"><div class="wirehead"><h2>${chips.length} CPU　${cards.length} NPU${nicCount ? "　" + nicCount + " NIC" : ""}</h2>${windowData?.rows?.length ? `<small>实线 已标定　<span style="color:#8057c8">虚线 候选</span>　<span style="color:#00816e">箭头 主流量方向</span>　<span style="color:#b55809">橙色 计数偏差超过 2%</span></small>` : "<small>按标定连接分组 · 点击 NPU 展开卡间连接</small>"}
     ${nicCount || peerLinks.some(e => e.kind === "device") ? '<small style="color:#157b93">蓝色点划线 · UB 可达，端口待标定</small>' : ""}
     <button ${peerLinks.length ? "" : "hidden"} id="mesh" class="push" aria-pressed="${showAll}">${showAll ? "收起卡间连线" : "全部卡间连线 (" + peerLinks.length + ")"}</button></div>
+    ${coverageSummary(topology)}
     <div class="wireScroll"><svg style="min-width:${Math.max(920, width * 0.85)}px" viewBox="0 0 ${width} ${height}" role="group" aria-label="设备拓扑与端口连接">${icons}${panels}${nicLinks.join("")}${hostDrawing}${paths}${devices.map(node).join("")}${pinLabels}${nicNodes}</svg></div>
     ${nicMatrix(nics, cards, selected)}
     ${details}${localityTable(topology, selected)}</div>`;

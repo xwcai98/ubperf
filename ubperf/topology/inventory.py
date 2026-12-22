@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from ubperf.model import Port
+from ubperf.topology.coverage import coverage
 from ubperf.topology.locality import locality, validate_locality
 
 SCHEMA = "ubperf/topology/1"
@@ -147,6 +148,14 @@ def validate(data):
         ):
             raise ValueError("invalid NIC relationship")
     validate_locality(data)
+    failures = data.get("failures", [])
+    if not isinstance(failures, list) or any(
+        not isinstance(f, dict)
+        or any(type(f.get(k)) is not int or f[k] < 0 for k in ("a", "b"))
+        or not isinstance(f.get("reason"), str)
+        for f in failures
+    ):
+        raise ValueError("invalid probe failures")
     seen = set()
     for link in data["links"]:
         if not isinstance(link, dict) or any(
@@ -159,6 +168,8 @@ def validate(data):
         if any(p in seen for p in (a, b)):
             raise ValueError(f"conflicting port mapping {a} / {b}")
         seen.update((a, b))
+        if type(link.get("split", False)) is not bool or (link.get("split") and a.side != "host"):
+            raise ValueError("invalid split link")
         if type(link.get("rounds")) is not int or link["rounds"] < 2:
             raise ValueError("insufficient calibration evidence")
     return data
@@ -171,10 +182,28 @@ def load(path, live=False):
     return data
 
 
+def refresh(data):
+    fresh = inventory()
+    if fresh["machine"] != data["machine"] or fresh["ports"].keys() != data["ports"].keys():
+        raise ValueError("host or UB ports changed; discover and calibrate again")
+    return validate({**data, **fresh, "links": data["links"]})
+
+
 def show(data):
     print(
         f"{len(data['ports'])} UB ports | {len(data.get('ub_pairs', []))} NPU pairs via UB | {len(data['links'])} calibrated port pairs"
     )
+    summary = coverage(data)
+    for kind in ("peer", "host"):
+        group = summary[kind]
+        print(f"{kind}: {group['complete']}/{group['total']} calibrated")
+        for entry in group["pending"]:
+            a, b = entry["a"], entry["b"]
+            state = "partial" if entry["partial"] else "pending"
+            print(f"  {kind} {a}/{b} {state} {entry['reason']}".rstrip())
+    nic = summary["nic"]
+    if nic["total"]:
+        print(f"NIC/NPU: {nic['reachable']}/{nic['total']} UB reachable (device level)")
     for name, nic in data.get("nics", {}).items():
         peers = ", ".join(f"NPU{i}" for i in nic["ub_npus"])
         print(f"{name} {' '.join(nic['interfaces'])} | UB: {peers or '-'}")

@@ -46,7 +46,7 @@ int main(int argc, char **argv) {
     C(aclrtMemset(dst, n, 165, n));
     C(aclrtSynchronizeDevice());
     C(aclrtSetDevice(s));
-    puts("ready");
+    printf("ready %zu\n", n * count);
     if (getchar() == EOF)
       return 2;
     for (int j = 0; j < count; j++) {

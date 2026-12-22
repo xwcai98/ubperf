@@ -38,6 +38,7 @@ async function main() {
     ]) {
       await p.goto(generate(args[0], ...args));
       assert.equal(await p.locator(".hw").count(), 10);
+      assert.match(await p.innerText(".coverage"), /170 个 UB 端口.*28\/28.*8\/8/);
       assert.equal(await p.locator('[data-mode="lanes"]').isVisible(), false);
       assert.equal(await p.locator('[data-mode="map"],[data-mode="paths"]').count(), 0);
       assert.equal(await p.locator("[data-pin]").count(), 19);
@@ -108,12 +109,18 @@ async function main() {
       NIC1: { interfaces: ["hrn5_2"], ub_npus: [1] },
     };
     const numa = { 0: { socket: 0, distances: [10,15] }, 1: { socket: 0, distances: [15,10] } };
-    fs.writeFileSync(pod, JSON.stringify({ ...inventory, links: [], nics, numa }));
+    const failures = [{a: 0, b: 1, reason: "busy <b>NPU 1</b>"}];
+    fs.writeFileSync(pod, JSON.stringify({ ...inventory, links: [], nics, numa, failures }));
     for (const args of [
       ["topology", pod],
       ["report", "examples/data/aiv/fanout.json", "--topology", pod],
     ]) {
       await p.goto(generate("pod-" + args[0], ...args));
+      assert.match(await p.innerText(".coverage"), /0\/28.*0\/8.*3\/16/);
+      await p.click(".coverage summary");
+      assert.equal(await p.locator(".coverage li").count(), 36);
+      assert.match(await p.innerText(".coverage li:first-child"), /busy <b>NPU 1<\/b>/);
+      await p.click(".coverage summary");
       assert.equal(await p.locator("[data-nic]").count(), 2);
       assert.equal(await p.locator(".nicMatrix .reachable").count(), 3);
       assert.equal(await p.locator('.nic use[href="#nicIcon"]').count(), 2);

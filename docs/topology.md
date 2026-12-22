@@ -36,6 +36,16 @@ NPU 枚举从 U0 P0 开始。遇到无效端口（退出码 13 且提示端口�
 
 报告包含 UB 测点，且清单中有已标定连接或 NIC 时，可以打开「物理拓扑」。点击 NPU 展开卡间连接。
 
+拓扑图上方按设备组合统计标定进度。Host 到一张 NPU 的两条分流路径都通过标定，进度才增加一组。展开「待测」可查看缺少的连接和上次失败原因。网卡只统计驱动报告的 UB 可达关系。
+
+如果只需更新端口状态、网卡、NUMA 和 NVMe 信息，可保留本机的标定结果。
+
+```bash
+./dist/ubperf topo discover --refresh-from samples/calibrated.json -o samples/refreshed.json
+```
+
+工具会核对机器标识和 UB 端口列表。更换硬件或改线后，即使端口编号没变，也要重新发现和标定。
+
 ### 网卡拓扑
 
 如果驱动能列出网卡，报告会显示网卡图标和可达矩阵。矩阵每行代表一块网卡，每列代表一张 NPU。
@@ -71,17 +81,24 @@ sh probes/build.sh "$CANN_ROOT/aarch64-linux"
 ```
 
 - `--kind both` 为默认值。Host 侧用同步 `aclrtMemcpy`，卡间用 AIV 写。可改为 `host` 或 `peer`。
-- `--npu all` 逐对测试。每组开始前检查设备空闲状态，不提供独占锁。忙卡或状态未知的卡会跳过，命令最终返回非零。已完成样本保留。
+- `--npu all` 逐对测试。启动前间隔一秒检查两次，两次都空闲才会启动。采样前后核对探测进程的 PID，采样期间轮询进程表。发现其他进程或无法确认占用时，丢弃该组结果。轮询可能漏掉短任务，建议在独占机器上标定。
 - 每次运行使用新目录。仅执行可信探测程序。省略 `--dcmi` 时可跳过 `sh native/build.sh`。
 
-每轮使用 128 MiB 缓冲区。两轮分别传输 4 次和 8 次。负载准备完成后读取初始快照，设备同步后读取结束快照，最后逐字节校验。两轮通过后写入带 `verified` 标记的 JSON。
+升级后请重新编译 `ubperf-probe`。探测程序每轮以 `ready <字节数>` 上报传输量。默认用 128 MiB 缓冲区，分别传输 4 次和 8 次。负载准备完成后读取初始快照，设备同步后读取结束快照，最后逐字节校验。旧版程序只发送 `ready`，工具会拒绝这次探测。已有的采样文件仍可回放。
 
 ## 3. 生成标定库
 
+每组结束后，工具将标定结果和失败原因写入 `status/topology.json`。单组失败不影响后续探测。只要有一组跳过或失败，命令最终返回非零。顶层的 `probe-*.json` 只保存通过校验和标定的样本。
+
 ```bash
-./dist/ubperf topo calibrate --inventory samples/topology.json samples/probe-01/*.json -o samples/calibrated.json
-./dist/ubperf topo show samples/calibrated.json
+cp samples/probe-01/status/topology.json samples/calibrated.json
 ./dist/ubperf topo show samples/calibrated.json --html reports/topology.html
+```
+
+已有单独的探测样本时，也可以手动合并。这种方式只导入成功样本，不带入失败记录。
+
+```bash
+./dist/ubperf topo calibrate --inventory samples/topology.json samples/probe-01/probe-*.json -o samples/rebuilt.json
 ```
 
 导入要求机器标识一致、至少两档有效载荷、校验通过且端口配对无冲突。每个窗口须满足以下条件。
@@ -101,18 +118,14 @@ sh probes/build.sh "$CANN_ROOT/aarch64-linux"
 
 ### 补测
 
-`--missing` 跳过已有配对的设备组合。以下命令会在空闲卡上运行主动探测。使用新目录，确认探测完成后再合并。更换硬件或改线后需要重新发现和标定，不要复用旧库。
+`--missing` 只测试尚未标定、双端口分流缺一条记录或上次失败的设备组合。补测成功后，工具会清除对应的失败记录。
 
 ```bash
 ./dist/ubperf topo probe --inventory samples/calibrated.json --npu all --missing \
   --program ./ubperf-probe --dcmi ./ubperf_dcmi.so --dir samples/probe-02
 ```
 
-若没有待测设备，命令显示 `0 probe(s) remaining`，无需合并。
-
-```bash
-./dist/ubperf topo calibrate --inventory samples/calibrated.json samples/probe-02/*.json -o samples/updated.json
-```
+本轮有待测设备时，用 `samples/probe-02/status/topology.json` 查看累计进度或继续补测。若显示 `0 probe(s) remaining`，工具不会创建新目录，继续使用原标定库即可。
 
 ## 4. 跟踪已标定端口
 

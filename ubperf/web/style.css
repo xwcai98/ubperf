@@ -335,3 +335,8 @@ footer {
 .locality {margin:12px 0}
 .locality .nearby>* {background:#e3f1ff;color:#0a508d}
 .locality table {width:100%;white-space:nowrap}
+
+.coverage {display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0;color:#38546a;font-size:13px;line-height:1.7}
+.coverage summary {cursor:pointer;color:#12647e}
+.coverage details[open] {width:100%}
+.coverage ul {margin:4px 0;max-height:12em;overflow:auto;overflow-wrap:anywhere}

@@ -18,11 +18,13 @@ def html(path, windows, comparisons=(), topology=None):
     template = template.replace("__PHYSICAL__", _asset("physical.js"))
     inventory = None
     if topology is not None:
+        from ubperf.topology.coverage import coverage
         from ubperf.topology.inventory import validate
 
         validate(topology)
         inventory = {
             "ports": topology["ports"],
+            "coverage": coverage(topology),
             "ub_pairs": topology.get("ub_pairs", []),
             "links": [{"a": link["a"], "b": link["b"]} for link in topology["links"]],
         }

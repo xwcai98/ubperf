@@ -3,6 +3,7 @@
 import re
 
 from ubperf.analysis.metrics import analyze
+from ubperf.topology.coverage import link_pair
 from ubperf.topology.inventory import validate
 from ubperf.topology.matching import paired
 
@@ -39,7 +40,17 @@ def calibrate(data, trace):
         rounds.append(paired(window["rows"], src, dst, size))
     if any(r.keys() != rounds[0].keys() for r in rounds):
         raise ValueError("unstable probe mapping or payload scaling")
+    source, target = next(iter(rounds[0]))
+    pair = link_pair(dict(a=source, b=target))
     links = list(data["links"])
+    previous = {
+        (link["a"], link["b"]) for link in links if link.get("split") and link_pair(link) == pair
+    }
+    if previous and (len(rounds[0]) != 2 or not previous.issubset(rounds[0])):
+        raise ValueError("conflicting Host split; check the existing topology")
+    # Both legs must carry evidence from the same probe, including a repaired leg.
+    if len(rounds[0]) == 2:
+        links = [link for link in links if (link["a"], link["b"]) not in rounds[0]]
     for a, b in sorted(rounds[0]):
         ratios = [r[a, b] for r in rounds]
         if max(ratios) > min(ratios) * MAX_SCALE_RATIO:
@@ -49,4 +60,7 @@ def calibrate(data, trace):
             if len(rounds[0]) == 2:
                 link["split"] = True
             links.append(link)
-    return validate(dict(data, links=links))
+    result = dict(data, links=links)
+    if data.get("failures"):
+        result["failures"] = [f for f in data["failures"] if (f["a"], f["b"]) != pair]
+    return validate(result)
