@@ -14,6 +14,7 @@ from .metrics import analyze
 from .model import Port
 from .paths import attach
 from .session import Session
+from .scheduling import endpoint_pairs
 from .storage import raw, stream_trace
 from .terminal import terminal
 
@@ -80,7 +81,9 @@ def sources(args, mapping=None):
         if not getattr(args, kind):
             setattr(args, kind, "all")
     monitors = pmu.discover_pmus(args.pcie, args.sllc)
-    if monitors and not (args.host or args.npu or getattr(args, "target", None)):
+    if monitors and not (
+        args.host or args.npu or getattr(args, "target", None) or getattr(args, "linked", False)
+    ):
         if args.unit or args.port:
             raise ValueError("--unit/--port require a UB source")
         return {}, monitors
@@ -120,6 +123,8 @@ def capture(args, annotation, mapping=None):
         raise ValueError("--duration and a command are mutually exclusive")
     if args.host_nl:
         print("Warning: Host NL reads may consume interval counters.", file=sys.stderr)
+    if args.linked and (not mapping or args.target or args.pair or args.all):
+        raise ValueError("--linked requires --topology and excludes --target, --pair and --all")
     if args.pair:
         if not mapping or any(
             (args.source, args.target, args.host, args.npu, args.port, args.unit, args.all)
@@ -127,13 +132,26 @@ def capture(args, annotation, mapping=None):
             raise ValueError("--pair needs --topology and cannot be combined with UB selectors")
         args.target = topology.select_pair(mapping, args.pair)
     ports, monitors = sources(args, mapping)
+    links = mapping["links"] if mapping else []
+    if args.linked:
+        subset = {p: ports[p] for pair in endpoint_pairs(ports, links) for p in pair}
+        if not subset:
+            raise ValueError("no complete calibrated pairs in selection")
+        print(f"Calibrated only: {len(subset)}/{len(ports)} UB ports", file=sys.stderr)
+        ports = subset
     if any(p.side == "npu" for p in ports):
         args.dcmi = args.dcmi or os.environ.get("UBPERF_DCMI")
-    workers = args.workers if args.workers is not None else (8 if args.dcmi else 6)
+    if args.dcmi_by_unit and not args.dcmi:
+        raise ValueError("--dcmi-by-unit needs --dcmi or UBPERF_DCMI")
+    default_workers = 16 if args.dcmi_by_unit else 8 if args.dcmi else 6
+    workers = args.workers if args.workers is not None else default_workers
     if args.dcmi and not any(p.side == "npu" for p in ports):
         raise ValueError("--dcmi needs NPU ports")
-    reader = DcmiReader(args.dcmi, args.host_nl) if args.dcmi else None
-    session = Session(ports, workers, reader=reader, host_nl=args.host_nl, monitors=monitors)
+    reader = DcmiReader(args.dcmi, args.host_nl, by_unit=args.dcmi_by_unit) if args.dcmi else None
+    session = Session(
+        ports, workers, reader=reader, host_nl=args.host_nl, monitors=monitors, links=links
+    )
+    session.trace.update(workers=workers, linked_only=args.linked, dcmi_by_unit=args.dcmi_by_unit)
     session.trace["npu_backend"] = "dcmi" if reader else "hccn_tool"
     if Path("/etc/machine-id").is_file():
         session.trace["machine"] = topology.machine_key()

@@ -5,17 +5,17 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import partial
-from itertools import zip_longest
 
 from . import pmu
-from .backends import CaptureError, Port, read_port
+from .backends import Port, read_port
+from .scheduling import dispatch, endpoint_pairs, read_plan
 from .metrics import analyze
 
 
 class Session:
     """A context captures one window. Reuse the object for a series."""
 
-    def __init__(self, ports, workers=6, reader=None, host_nl=False, monitors=()):
+    def __init__(self, ports, workers=6, reader=None, host_nl=False, monitors=(), *, links=()):
         if isinstance(ports, (str, Port)):
             ports = [ports]
         self.ports = sorted({Port.parse(str(p)) for p in ports})
@@ -24,7 +24,10 @@ class Session:
             raise ValueError("select at least one port or PMU and 1..32 workers")
         self.workers = workers
         self.reader = reader or partial(read_port, host_nl=host_nl)
+        pairs = endpoint_pairs(self.ports, links)
+        self._plan = read_plan(self.ports, pairs, workers, self.reader)
         self.trace = dict(
+            scheduled_pairs=len(pairs) if workers > 1 else 0,
             schema="ubperf/1",
             created=datetime.now(timezone.utc).isoformat(),
             flit_bytes=20,
@@ -33,25 +36,13 @@ class Session:
         self._active = None
 
     def snapshot(self, handles=None):
-        # Interleave sides even when there are more host ports than workers.
-        host = [p for p in self.ports if p.side == "host"]
-        # Spread requests across cards instead of queuing a whole card first.
-        npu = sorted(
-            (p for p in self.ports if p.side == "npu"), key=lambda p: (p.unit, p.port, p.device)
-        )
-        order = [p for pair in zip_longest(host, npu) for p in pair if p is not None]
         with ThreadPoolExecutor(max_workers=self.workers) as pool:
-            futures = [(p, pool.submit(self.reader, p)) for p in order]
-            result = {}
-            for port, future in futures:
-                try:
-                    result[str(port)] = future.result()
-                except Exception as exc:
-                    for _, pending in futures:
-                        pending.cancel()
-                    raise CaptureError(f"snapshot failed at {port}: {exc}") from exc
-            result.update(pmu.snapshot(handles or {}))
-            return result
+            return self._snapshot(pool, handles)
+
+    def _snapshot(self, pool, handles):
+        result = dispatch(pool, self.reader, self._plan, self.workers)
+        result.update(pmu.snapshot(handles or {}))
+        return result
 
     def __enter__(self):
         if self._active is not None:
@@ -102,10 +93,11 @@ class Session:
         ):
             raise ValueError("interval, duration and count must be positive")
         with pmu.counters(self.monitors) as handles:
-            yield from self._intervals(handles, interval, count, duration, retain)
+            with ThreadPoolExecutor(max_workers=self.workers) as pool:
+                yield from self._intervals(pool, handles, interval, count, duration, retain)
 
-    def _intervals(self, handles, interval, count, duration, retain):
-        first = self.snapshot(handles)
+    def _intervals(self, pool, handles, interval, count, duration, retain):
+        first = self._snapshot(pool, handles)
         start = time.monotonic()
         deadline = start + duration if duration else None
         windows = self.trace["windows"]
@@ -117,7 +109,7 @@ class Session:
             window = dict(before=first, start=time.monotonic_ns())
             time.sleep(delay)
             window["stop"] = time.monotonic_ns()
-            window["after"] = first = self.snapshot(handles)
+            window["after"] = first = self._snapshot(pool, handles)
             if not retain:
                 windows.clear()
             windows.append(window)

@@ -74,6 +74,11 @@ def parser():
         if mode == "list":
             continue
         if mode != "report":
+            p.add_argument(
+                "--linked",
+                action="store_true",
+                help="only complete calibrated pairs in the selected ports",
+            )
             p.add_argument("--pair", help="select calibrated ports, e.g. host,npu:0 or npu:0,npu:1")
         p.add_argument("--topology", help="calibrated topology JSON for UB path analysis")
         p.add_argument("--html", help="offline HTML dashboard")
@@ -97,6 +102,11 @@ def parser():
             p.add_argument("trace")
             continue
         p.add_argument("--workers", type=int, help="parallel reads (default 6, DCMI 8)")
+        p.add_argument(
+            "--dcmi-by-unit",
+            action="store_true",
+            help="allow concurrent UB0/UB1 reads on A5 (DCMI only, default 16 workers)",
+        )
         p.add_argument("--dcmi", metavar="ADAPTER.so", help="use optional native NPU adapter")
         p.add_argument(
             "--host-nl", action="store_true", help="interval NL reads, may consume counters"

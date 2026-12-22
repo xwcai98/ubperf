@@ -51,6 +51,7 @@ sudo -v
 | `--target npu:0:0:0` | `npu:设备:UB单元:端口` |
 | `--pcie nvme0,nvme1` | NVMe 控制器名或 PCI 地址，例如 `0000:a4:00.0`。只支持域 0000 |
 | `--sllc hisi_sccl9_sllc2` | 指定 SLLC 监测点，可用逗号分隔 |
+| `--topology calibrated.json --linked` | 在已选范围内，只读两端都入选的已标定端口对 |
 | `--topology calibrated.json --pair npu:0,npu:5` | 仅采标定库中连接两个设备的 UB 端口 |
 
 `--target` 可重复，跳过 UB 枚举，不能与其他 UB 选择参数混用。`--target` 和 `--pair` 均可追加 `--pcie`、`--sllc`。单独使用 `--pcie` 或 `--sllc` 时默认选择该类全部目标。
@@ -74,7 +75,29 @@ sh native/build.sh
 ./dist/ubperf top --npu all --dcmi ./ubperf_dcmi.so --count 5
 ```
 
-`--workers` 范围 1–32，默认 6，启用 DCMI 后默认 8。同一卡的 DCMI 查询串行执行，Host 命令也串行执行。累计计数读取遇到 DCMI 状态 `-8005`、`ubctl` 退出码 5 或 `hccn_tool` 退出码 242 时最多重试两次。重试写入标准错误，成功样本记录 `retries`。Host NL 读数不重试。
+`--workers` 范围 1–32，默认 6，DCMI 默认 8，启用 `--dcmi-by-unit` 后默认 16。Host 命令串行执行。累计计数读取遇到 DCMI 状态 `-8005`、`ubctl` 退出码 5 或 `hccn_tool` 退出码 242 时最多重试两次。重试写入标准错误，成功样本记录 `retries`。Host NL 读数不重试。
+
+### 端口对调度
+
+`stat`、`top` 和 `record` 加载本机标定库后自动配对。两个端口都有空闲线程和可用查询资源时，调度器连续提交两次读取。其他端口照常采集。单线程按顺序读取。驱动仍逐端口返回计数，实际时差见报告中的「边界时差」。
+
+| 需求 | 参数 | A5-08 采集范围 |
+|---|---|---|
+| 查未知流量 | `--npu all` | 152 个 NPU 端口 |
+| 缩短全量扫描 | `--npu all --dcmi-by-unit` | 152 个 NPU 端口，UB0 和 UB1 可并发 |
+| 观察已标定卡间连接 | `--npu all --linked` | 28 对，56 个端口 |
+| 观察已标定的 Host 和卡间连接 | `--linked` | 36 对，72 个端口 |
+
+```bash
+export UBPERF_DCMI="$PWD/ubperf_dcmi.so"
+./dist/ubperf record --topology calibrated.json --npu all --dcmi-by-unit \
+  --interval 1 --count 5 -o full.json
+./dist/ubperf top --topology calibrated.json --npu all --linked
+```
+
+- `--linked` 需要 `--topology`，不能与 `--all`、`--pair` 或 `--target` 同用。筛选后没有完整端口对时返回错误。未标定路径即使有流量也会被排除。
+- DCMI 默认每卡串行。`--dcmi-by-unit` 允许同一卡的 UB0 和 UB1 并发，同一单元仍串行。此模式在 A5-08 上验证。出现长尾或频繁重试时，去掉该选项或减少 `--workers`。
+- Python 调用方可传入 `Session(ports, links=inventory["links"], reader=reader)`。用 `DcmiReader(path, by_unit=True)` 开启单元并发。调用方需核对标定库与采集主机一致。
 
 ## 采样窗口
 

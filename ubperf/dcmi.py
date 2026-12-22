@@ -2,6 +2,7 @@
 
 import ctypes
 import threading
+from contextlib import ExitStack
 from pathlib import Path
 
 from .backends import CaptureError, ReadFailure, read_cumulative, read_port
@@ -21,12 +22,15 @@ FIELDS = (
 )
 
 
-# DCMI query capacity is shared by all readers in this process. Stripe by card.
-_CARD_LOCKS = tuple(threading.Lock() for _ in range(8))
+# A5 has two UB units. A serial reader acquires both locks in fixed order,
+# including when another session uses per-unit concurrency in this process.
+_CARD_LOCKS = {}
+_REGISTRY_LOCK = threading.Lock()
 
 
 class DcmiReader:
-    def __init__(self, path, host_nl=False):
+    def __init__(self, path, host_nl=False, *, by_unit=False):
+        self.by_unit = by_unit
         self.host_nl = host_nl
         lib = ctypes.CDLL(str(Path(path).resolve(strict=True)))
         try:
@@ -42,6 +46,15 @@ class DcmiReader:
         if status:
             raise CaptureError(f"dcmiv2_init failed: {status}")
 
+    def resources(self, port):
+        with _REGISTRY_LOCK:
+            if port.device not in _CARD_LOCKS:
+                _CARD_LOCKS[port.device] = (threading.Lock(), threading.Lock())
+            locks = _CARD_LOCKS[port.device]
+        if self.by_unit and port.unit in (0, 1):
+            return (locks[port.unit],)
+        return locks
+
     def __call__(self, port):
         if port.side == "host":
             return read_port(port, self.host_nl)
@@ -56,5 +69,7 @@ class DcmiReader:
                 raise failure(f"dcmiv2_get_port_pkt_stats_info({port}) failed: {status}")
             return dict(zip(FIELDS, data), port_id=port.port)
 
-        with _CARD_LOCKS[port.device % len(_CARD_LOCKS)]:
+        with ExitStack() as held:
+            for lock in self.resources(port):
+                held.enter_context(lock)
             return dict(stat=read_cumulative(port, query))
