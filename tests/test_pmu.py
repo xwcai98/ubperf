@@ -8,7 +8,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from ubperf import Session, pmu
-from ubperf.cli import parser, sources
+from ubperf.acquisition import sources
+from ubperf.cli import parser
 from ubperf.metrics import analyze
 from ubperf.output import export_csv
 

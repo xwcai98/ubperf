@@ -32,15 +32,95 @@ async function main() {
     const errors = [];
     p.on("pageerror", (e) => errors.push(String(e)));
     const click = (mode) => p.click('[data-mode="' + mode + '"]');
+    const topology = "examples/topology.json";
+    for (const args of [
+      ["topo", "show", topology],
+      ["report", "examples/aiv/fanout.json", "--topology", topology],
+    ]) {
+      const file = path.join(tmp, "physical.html");
+      execFileSync("python3", ["-m", "ubperf", ...args, "--html", file], { cwd: root });
+      await p.goto(pathToFileURL(file).href);
+      assert.equal(await p.locator(".hw").count(), 10);
+      assert.equal(await p.locator('[data-mode="lanes"]').isVisible(), false);
+      assert.equal(await p.locator('[data-mode="map"],[data-mode="paths"]').count(), 0);
+      assert.equal(await p.locator("[data-pin]").count(), 19);
+      assert.equal(await p.locator(".device-group").count(), 2);
+      if (args[0] === "report") {
+        assert.equal(await p.locator(".peer-link").count(), 2);
+        await p.click("#overlay");
+      }
+      assert.equal(await p.locator(".peer-link").count(), 0);
+      await p.click('[data-device="npu:0"]');
+      assert.equal(await p.locator(".peer-link").count(), 7);
+      await p.click('[data-device="host:1"]');
+      assert.equal(await p.locator("[data-pin]").count(), 9);
+      await p.click('[data-pin="host:1:1:7"]');
+      assert.match(await p.innerText("#pinInfo"), /NPU 0/);
+      await p.click('[data-device="npu:3"]');
+      await p.click('[data-pin="npu:3:1:4"]');
+      assert.match(await p.innerText("#pinInfo"), /NPU 4 U1 · P1/);
+      assert.match(await p.innerText("#mesh"), /28/);
+      await p.click("#mesh");
+      assert.equal(await p.getAttribute("#mesh", "aria-pressed"), "true");
+    }
+    const layout = await p.evaluate(() => {
+      const ports = {},
+        links = [];
+      for (let i = 0; i < 16; i++) {
+        const a = "host:" + Math.floor(i / 4) + ":0:" + (i % 4),
+          b = "npu:" + i + ":0:0";
+        ports[a] = ports[b] = "up";
+        links.push({ a, b });
+      }
+      const a = "npu:0:1:2",
+        b = "npu:12:1:2";
+      ports[a] = ports[b] = "up";
+      links.push({ a, b });
+      const holder = document.createElement("div");
+      holder.innerHTML = physicalView({ ports, links }, { rows: [] }, "npu:0", false);
+      return [
+        holder.querySelectorAll(".hw").length,
+        holder.querySelectorAll(".device-group").length,
+        holder.querySelectorAll(".peer-link").length,
+        holder.querySelector('[data-device="npu:12"]').getAttribute("transform") !==
+          holder.querySelector('[data-device="npu:4"]').getAttribute("transform"),
+        !/NaN|undefined/.test(holder.innerHTML),
+      ];
+    });
+    assert.deepEqual(layout, [20, 4, 1, true, true]);
     await p.goto(pathToFileURL(path.join(root, "examples/full.html")).href);
     await click("matrix");
-    assert.equal(await p.locator(".heat").count(), 144);
+    assert.equal(await p.locator(".source").count(), 4);
+    assert.equal(await p.locator(".heat").count(), 182);
+    assert.equal(await p.locator(".matrix .heat").count(), 144);
     await p.selectOption("#units", "pct");
     assert.match(await p.locator(".heat").first().innerText(), /%/);
     await p.selectOption("#scale", "log");
     await p.click('[data-port="npu:7:1:8"]');
     assert.equal(await p.locator("#panels tbody tr").count(), 1);
+    await p.goto(pathToFileURL(path.join(root, "examples/paths.html")).href);
+    assert.match(await p.locator(".reading").innerText(), /512 MiB/);
+    assert.match(await p.locator(".reading").innerText(), /48 MiB/);
+    await p.selectOption("#window", "1");
+    assert.match(await p.locator(".reading").innerText(), /1,120 MiB/);
+    await click("physical");
+    await p.selectOption("#window", "1");
+    await p.click(".pairs summary");
+    assert.equal(await p.locator(".pairs .calibrated").count(), 2);
+    assert.match(await p.locator(".pairs tbody").innerText(), /NPU 5 U1 P4/);
+    assert.match(await p.locator(".pairs thead").innerText(), /边界时差/);
+    assert.match(await p.locator(".pairs tbody").innerText(), /[0-9.]+ ms/);
+    await p.locator(".pairs button").first().click();
+    assert.equal(await p.locator("#panels tbody tr").count(), 1);
+    await p.goto(pathToFileURL(path.join(root, "examples/interconnect.html")).href);
+    assert.equal(await p.locator(".lanes").count(), 1);
+    await click("physical");
+    assert.equal(await p.locator(".hw").count(), 10);
+    assert.match(await p.innerText("#visual"), /采集 2 个 UB 端口/);
+    assert.match(await p.innerText("#alert"), /25%/);
+    assert.equal(await p.locator(".pairs[open] .mismatch").count(), 2);
     await p.goto(pathToFileURL(report).href);
+    assert.equal(await p.locator('[data-mode="physical"]').isVisible(), false);
     await click("lanes");
     await p.click('[data-index="2"]');
     // The PCIe bars must preserve the RX rate ratio across both workloads.
@@ -56,7 +136,7 @@ async function main() {
     await p.selectOption("#compareSort", "delta");
     assert.equal(await p.locator("#visual tbody tr").count(), 19);
     await p.setViewportSize({ width: 390, height: 844 });
-    for (const mode of ["lanes", "matrix", "compare", "map"]) {
+    for (const mode of ["lanes", "matrix", "compare"]) {
       await click(mode);
       assert(await p.evaluate(() => document.documentElement.scrollWidth <= 390), mode);
     }

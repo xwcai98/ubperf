@@ -210,18 +210,76 @@
     select {max-width:100%}
     #explore {padding:16px;overflow:auto}
     #explore .row {padding:0 0 12px}
+    .pairs {margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+    .pairs button {border:none;padding:4px;color:var(--tx);background:transparent}
+    .pairs button:hover {text-decoration:underline}
+    .pairs .mismatch {background:#fff3df;color:#994900}
+    .pairs td,.pairs th {white-space:nowrap}
+
+    .wirehead,.portbox,.portline {display:flex;align-items:center;gap:10px}
+    .wirehead {flex-wrap:wrap}
+    .wirehead button {font-size:13px}
+    .wireScroll {overflow-x:auto}
+    .wiring svg {display:block;min-width:920px;width:100%;margin:6px 0}
+    .hw {cursor:pointer}
+    .hw:hover rect,.hw:focus rect {stroke:#159ad6;stroke-width:3}
+    #pinInfo {background:#eaf4fa;color:#134263;border-radius:6px;padding:9px 14px;font-size:14px;font-weight:600}
+    .portbox {gap:18px;min-width:750px;margin-top:10px}
+    .portbox>strong {font-size:16px;white-space:nowrap}
+    .portbox>div {flex:1}
+    .portline {gap:5px;margin-top:4px;font-size:13px}
+    .portline>b {width:44px}
+    .portline button {flex:1;min-width:54px;padding:3px 0;display:grid;line-height:1.4;border-color:#dbe6ec}
+    .portline small {font-size:12px}
+    .portline button.busy {background:#d8f4ec;color:#006554;border-color:#6fc4b0}
+    .portline button:hover small,.portline button.active small {color:inherit}
+    .portline button.active {outline:2px solid #176ead}
+    .simple > .row {display:none}
+    .reading {padding:8px 12px}
+    .reading h2 {font-size:clamp(18px,2.1vw,25px)}
+    .routeSketch {display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:25px;align-items:center;text-align:center;margin:22px 0}
+    .device {display:grid;gap:5px;padding:16px;background:#eef6ff;border:1px solid #cbdfee}
+    .device:hover {background:#dbecff;color:var(--ink)}
+    .device:last-child {background:#edf9f5;border-color:#bfded5}
+    .device strong {font-size:26px}
+    .device b {font-size:18px}
+    .device span,.returnNote {color:var(--mid);font-size:14px}
+    .direction {color:#0866af}
+    .shaft {height:8px;background:currentColor;margin:15px 12px 15px 0;position:relative}
+    .shaft:after {content:"";position:absolute;right:-12px;top:-7px;border:11px solid transparent;border-left:16px solid currentColor;border-right:0}
+    .reverse {color:var(--mid);font-size:14px}
+    .reading p b {color:#006b60}
+    .breakdown {border-top:1px solid var(--line);padding-top:16px}
+    .split {height:14px;background:#e69934;border-radius:4px;overflow:hidden;margin:12px 0 6px}
+    .split i {display:block;height:100%;background:#1676b7}
+    .parts {display:flex;justify-content:space-between;flex-wrap:wrap;color:#0f659f;margin-bottom:6px}
+    .parts span:last-child {color:#965109}
+    details summary {cursor:pointer;padding:8px 0}
+    @media(max-width:680px){
+      .routeSketch {grid-template-columns:1fr 1fr;gap:6px}
+      .device {padding:9px 3px}
+      .direction {grid-row:2;grid-column:1/-1;margin:10px 5px}
+      .device strong {font-size:20px}
+      .reading {padding:0}
+    }
     #visual {min-width:0}
     #explore .row {gap:8px}
     #explore select {font-size:14px}
     #legend {margin-left:auto}
-    .source {display:grid;grid-template-columns:220px 1fr;align-items:center;border-top:1px solid var(--line);padding:14px 0;gap:22px}
-    .summary {display:grid;gap:2px;padding-left:10px;border-left:3px solid #91bada}
-    .summary h2 {font-size:16px}
-    .summary small {font-weight:400;font-size:12px}
-    .summary strong {font-size:19px;overflow-wrap:anywhere}
-    .groups,.chips {display:flex;gap:12px 20px;flex-wrap:wrap}
-    .chips {gap:4px;margin-top:3px}
-    .cluster small {font-size:12px}
+    .source {border-top:1px solid var(--line);padding:12px 0}
+    .heathead,.cluster {display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
+    .heathead {margin-bottom:10px;color:#405d73}
+    .heathead h2,.heathead strong {font-size:16px;color:#143753}
+    .cluster {margin-top:5px}
+    .cluster b {min-width:114px}
+    .chips {display:flex;gap:4px;flex-wrap:wrap;flex:1;min-width:min(220px,100%)}
+    .chips button {min-width:60px;flex:1}
+    .lanes label small {display:block;margin-top:4px}
+    .chips strong {font-size:13px;margin-left:7px}
+    .sllc-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:2px 16px}
+    .sllc-grid .cluster b {min-width:56px}
+    .sllc-grid .chips button {flex:0 0 calc((100% - 8px)/3)}
+    .ramp {display:inline-block;width:75px;height:9px;border-radius:4px;background:linear-gradient(90deg,#e8f2fc,#16588a)}
     .heat {font-size:12px;padding:7px;min-width:32px;font-weight:600;border:none;border-radius:5px}
     .heat:hover,.heat:focus-visible {outline:2px solid var(--ink);outline-offset:1px}
     .heat:disabled {background:white;border:1px dashed #b7c8d5;color:#637487;cursor:default}
@@ -229,13 +287,13 @@
     .matrixWrap {overflow:auto}
     .matrix {display:grid;gap:4px;align-items:center;text-align:center;font-size:12px}
     .matrix b {position:sticky;left:0;background:white;padding:7px 0}
-    .matrix .heat {padding:10px 1px;font-size:12px}
+    .matrix .heat {padding:8px 1px;font-size:12px}
     .lanes {display:grid;gap:5px;align-items:center;overflow:auto;padding:3px;text-align:center}
     .lanes button {padding:6px 10px;background:#f7fafc;border-color:#e0e8f0}
     .lanes button.active,.lanes button:hover {border-color:var(--tx);background:#edf6fe}
     .lanes span {display:grid;grid-template-columns:minmax(0,1fr) 117px;text-align:right;align-items:center;font-size:13px;font-weight:600;white-space:nowrap}
-    .lanes em {min-width:0;margin-right:6px}
-    .lanes i {display:block;height:7px;border-radius:2px;background:currentColor}
+    .lanes em {background:#e4edf4;border-radius:3px;min-width:0;margin-right:6px}
+    .lanes i {display:block;height:9px;border-radius:3px;background:currentColor}
     .lanes label {position:sticky;left:0;background:white;font-size:14px;font-weight:bold;text-align:left;padding:15px 0}
     #inspect {display:block;margin-top:12px;min-height:22px;overflow-wrap:anywhere}
     #explore table {font-size:14px}
@@ -243,9 +301,7 @@
     .up {background:#e1f4ef;color:#006653}
     .down {background:#fff1de;color:#8b480d}
     @media (max-width:720px){
-      .source {grid-template-columns:1fr;gap:10px}
       #legend {margin-left:0}
-      .groups {gap:8px 14px}
       #modes button {font-size:14px;padding:6px 9px}
     }
     footer {
@@ -277,9 +333,10 @@
     </div>
     <div class="warn" id="alert" role="status"></div>
     <nav id="modes">
-      <button data-mode="map">拓扑热力图</button>
-      <button data-mode="lanes">多源时间轴</button>
-      <button data-mode="matrix">NPU 端口矩阵</button>
+      <button data-mode="physical">物理拓扑</button>
+      <button data-mode="overview">传输概览</button>
+      <button data-mode="matrix">端口热力图</button>
+      <button data-mode="lanes">时间轴</button>
       <button data-mode="compare">实验对比</button>
       <select id="window" class="push" aria-label="当前窗口"></select>
     </nav>
@@ -290,12 +347,14 @@
         <select id="linkEvent" aria-label="SLLC 事件"></select>
         <select id="reference" aria-label="对比窗口"></select>
         <select id="scale" aria-label="色阶"><option value="sqrt">平方根色阶</option><option value="log">对数色阶</option></select>
-        <select id="units" aria-label="矩阵数值"><option value="rate">实际速率</option><option value="pct">相对峰值</option></select>
+        <select id="units" aria-label="矩阵数值"><option value="rate">实际速率</option><option value="pct">相对源内峰值</option></select>
         <select id="compareSort" aria-label="对比排序"><option value="change">变化幅度优先</option><option value="delta">分源按速率差</option><option value="port">按测点名称</option></select>
         <small id="legend"></small>
       </div>
       <div id="visual"></div><small id="inspect" aria-live="polite"></small>
     </section>
+
+    <details id="portDetails" open><summary>查看原始端口数据与协议统计</summary>
     <details id="detailTrend"><summary>单端点趋势</summary>
     <section id="history">
       <div class="row">
@@ -327,13 +386,17 @@
       表示计数器不可用或分母为零。包长为业务字节除以业务包数。控制占比为控制字节除以业务与控制字节之和。协议列按
       TX / RX 展示，不与业务包数相加。<span id="note"></span>
     </footer>
+    </details>
   </main>
   <script id="trace" type="application/json">
     __WINDOWS__
   </script>
   <script>
-    const {windows, references} = JSON.parse(document.getElementById("trace").textContent);
+    const {windows, references, inventory} = JSON.parse(document.getElementById("trace").textContent);
     const el = (id) => document.getElementById(id);
+    __PHYSICAL__
+    const staticTopology = windows.length===0;
+    if(staticTopology) windows.push({rows:[]});
     const sides = [...new Set(windows[0].rows.map((r) => r.side))].sort();
     const fmt = (x, d = 0) =>
       x == null
@@ -463,8 +526,13 @@
     __VIEWS__
     function draw() {
       renderViews();
+      if(staticTopology) {
+        el("title").textContent="CPU 与 NPU 端口拓扑";
+        for(const id of ["modes","portDetails","detailTrend"]) el(id).style.display="none";
+        return;
+      }
       const w = windows[selected];
-      el("title").textContent = "采样窗口 " + (selected + 1) + " / " + windows.length;
+      el("title").textContent = "第 " + (selected+1)+" 次采集 · 共 "+windows.length+" 次";
       el("time").textContent =
         "窗口 " + fmt(w.duration, 4) + " s　最大快照跨度 " + fmt(w.span_ms, 1) + " ms";
       const annotated = w.rows.find((r) => r.payload_bytes);
@@ -481,7 +549,7 @@
           " · 有效占比 (%) " +
           fmt(annotated.payload_efficiency_pct, 2);
       const warnings = [];
-      if (w.span_ms > w.duration * 250) warnings.push("快照跨度超过窗口的 25%，短任务的速率可能偏低。");
+      if (w.wide_span) warnings.push("快照跨度超过窗口的 25%。不宜用速率评估短时负载带宽。");
       if (w.exit_code) warnings.push("被测程序退出码 " + w.exit_code + "。");
       if (w.rows.some((r) => r.crc_error_sum || r.retry_req_sum))
         warnings.push("检测到重试请求或 CRC 错误，详见协议与错误。");

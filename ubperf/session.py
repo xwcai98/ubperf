@@ -35,7 +35,10 @@ class Session:
     def snapshot(self, handles=None):
         # Interleave sides even when there are more host ports than workers.
         host = [p for p in self.ports if p.side == "host"]
-        npu = [p for p in self.ports if p.side == "npu"]
+        # Spread requests across cards instead of queuing a whole card first.
+        npu = sorted(
+            (p for p in self.ports if p.side == "npu"), key=lambda p: (p.unit, p.port, p.device)
+        )
         order = [p for pair in zip_longest(host, npu) for p in pair if p is not None]
         with ThreadPoolExecutor(max_workers=self.workers) as pool:
             futures = [(p, pool.submit(self.reader, p)) for p in order]

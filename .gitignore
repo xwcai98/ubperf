@@ -4,3 +4,6 @@ build/
 dist/
 .venv/
 .ruff_cache/
+ubperf_dcmi.so
+ubperf-probe
+node_modules/

@@ -1,0 +1,34 @@
+name: Offline checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        python: ["3.8", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests
+      - run: |
+          python build.py
+          dist/ubperf report examples/aiv/fanout.json --topology examples/topology.json --html /tmp/app.html
+          python -m pip install .
+          cd /tmp
+          ubperf topology "$GITHUB_WORKSPACE/examples/topology.json" --html installed.html
+          test -s installed.html
+  browser:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install --no-save playwright-core@1.51.1
+          npx playwright-core install --with-deps chromium
+          node tests/dashboard.cjs

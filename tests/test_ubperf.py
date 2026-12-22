@@ -14,8 +14,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from ubperf import CaptureError, Port, Session
-from ubperf.backends import counters, host_ports, read_port, run
-from ubperf.cli import main, parser, select
+from ubperf.backends import CommandError, counters, host_ports, npu_ports, read_port, run
+from ubperf.acquisition import select
+from ubperf.cli import main, parser
 from ubperf.metrics import analyze
 from ubperf.output import save
 
@@ -39,6 +40,19 @@ def sample(n):
 
 
 class Backends(unittest.TestCase):
+    def test_sparse_npu_and_query_failure(self):
+        end = CommandError("boundary", 8, "Command option is out of range.")
+        hole = CommandError("hole", 13, "target port is invalid")
+        responses = ["link status: UP", hole, "link status: DOWN", end, end]
+        with patch("ubperf.backends.run", side_effect=responses):
+            self.assertEqual(
+                npu_ports(4), {Port("npu", 4, 0, 0): "up", Port("npu", 4, 0, 2): "down"}
+            )
+        for failure in (CaptureError("timeout"), "unexpected"):
+            with patch("ubperf.backends.run", side_effect=["link status: UP", failure]):
+                with self.assertRaises(CaptureError):
+                    npu_ports(4)
+
     def test_inventory_uses_die_not_ordinal(self):
         topology = "ubctl_id: 0\n chip_id: 1\n die_id: 1\n port_id: 0x7\n link_status: up"
         self.assertEqual(host_ports(topology), {Port.parse(HOST): "up"})
@@ -80,7 +94,7 @@ class Backends(unittest.TestCase):
 
     def test_selection(self):
         inv = {Port.parse(name): "up" for name in (HOST, NPU)}
-        with patch("ubperf.cli.discover", return_value=inv):
+        with patch("ubperf.acquisition.discover", return_value=inv):
             args = parser().parse_args("list --unit 1 --port 7".split())
             self.assertEqual(set(select(args)), {Port.parse(HOST)})
             with self.assertRaises(ValueError):

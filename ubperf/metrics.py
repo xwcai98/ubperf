@@ -2,7 +2,8 @@
 
 import re
 
-from .backends import Port
+from .model import Port
+from .quality import timing
 from .pmu import EVENTS, NAMES
 
 
@@ -156,13 +157,12 @@ def _window(window, flit):
             )
         except ValueError as exc:
             raise ValueError(f"{name}: {exc}") from exc
-    spans = []
-    for snapshot in (window["before"], window["after"]):
-        reads = [r for layers in snapshot.values() for r in layers.values()]
-        spans.append((max(r["end"] for r in reads) - min(r["begin"] for r in reads)) / 1e6)
+    quality, boundaries = timing(window)
+    for row in rows:
+        if row["port"] in boundaries:
+            row["before_midpoint_x2_ns"], row["after_midpoint_x2_ns"] = boundaries[row["port"]]
     return dict(
-        duration=(window["stop"] - window["start"]) / 1e9,
-        span_ms=max(spans),
+        **quality,
         rows=rows,
         exit_code=window.get("exit_code"),
     )

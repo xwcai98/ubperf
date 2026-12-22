@@ -1,0 +1,1494 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ubperf · 互连流量</title>
+  <style>
+    :root {
+      --ink: #152e44;
+      --mid: #50677a;
+      --tx: #137bbd;
+      --rx: #008670;
+      --line: #dce5ed;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f2f6fa;
+      color: var(--ink);
+      font:
+        15px/1.55 "Segoe UI",
+        Arial,
+        "Microsoft YaHei",
+        "Droid Sans Fallback",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main,
+    header div {
+      max-width: 1250px;
+      margin: auto;
+      padding: 0 3%;
+    }
+    header {
+      background: #102a43;
+      color: white;
+    }
+    header div,
+    .row,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    header div {
+      padding-block: 17px;
+    }
+    strong {
+      font-size: 23px;
+    }
+    header span {
+      color: #b5cddd;
+    }
+    small,
+    footer {
+      font-size: 13px;
+      color: var(--mid);
+    }
+    .push {
+      margin-left: auto;
+    }
+    h1 {
+      font-size: 26px;
+      margin: 22px 0 12px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      border: 1px solid #c4d4e1;
+      background: white;
+      border-radius: 7px;
+      padding: 6px 12px;
+      color: var(--ink);
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover,
+    button.active {
+      color: white;
+      background: #125c91;
+      border-color: #125c91;
+    }
+    nav {
+      gap: 6px;
+      margin: 8px 0;
+    }
+    input {
+      width: 175px;
+    }
+    .warn {
+      border-left: 4px solid #df913b;
+      background: #fff2db;
+      padding: 9px 14px;
+      margin: 14px 0;
+      color: #784607;
+    }
+    .warn:empty {
+      display: none;
+    }
+    section {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      margin: 14px 0;
+      overflow: hidden;
+    }
+    section > .row {
+      padding: 14px 20px;
+    }
+    .table {
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      padding: 10px 14px;
+      border-top: 1px solid var(--line);
+    }
+    th {
+      background: #f7fafc;
+      font-weight: 500;
+      font-size: 13px;
+      color: var(--mid);
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+      padding-left: 20px;
+    }
+    tr:hover {
+      background: #f4faff;
+    }
+    code {
+      font-size: 14px;
+    }
+    .tx {
+      color: var(--tx);
+    }
+    .rx {
+      color: var(--rx);
+    }
+    .rate {
+      width: 27%;
+      min-width: 202px;
+    }
+    .track {
+      display: inline-block;
+      width: 45%;
+      height: 10px;
+      background: #edf2f7;
+      margin-right: 10px;
+      vertical-align: middle;
+      border-radius: 3px;
+      text-align: left;
+    }
+    .track i {
+      display: block;
+      height: 100%;
+      border-radius: 3px;
+      background: currentColor;
+    }
+    #timeline {
+      display: flex;
+      gap: 5px;
+      padding: 10px 20px;
+      overflow: auto;
+    }
+    #timeline button {
+      flex: 1;
+      min-width: 64px;
+      height: 75px;
+      position: relative;
+      background: #f2f6fa;
+      padding: 4px;
+      font-size: 12px;
+      border-color: transparent;
+    }
+    #timeline button.active,
+    #timeline button:hover {
+      border-color: #3c7699;
+      background: #e5f2fa;
+      color: var(--ink);
+    }
+    #timeline b {
+      display: inline-block;
+      width: 18%;
+      max-width: 28px;
+      vertical-align: bottom;
+      margin: 0 1px;
+    }
+    #timeline div {
+      height: 42px;
+      line-height: 42px;
+    }
+    [hidden] {display:none!important}
+    select {max-width:100%}
+    #explore {padding:16px;overflow:auto}
+    #explore .row {padding:0 0 12px}
+    .pairs {margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+    .pairs button {border:none;padding:4px;color:var(--tx);background:transparent}
+    .pairs button:hover {text-decoration:underline}
+    .pairs .mismatch {background:#fff3df;color:#994900}
+    .pairs td,.pairs th {white-space:nowrap}
+
+    .wirehead,.portbox,.portline {display:flex;align-items:center;gap:10px}
+    .wirehead {flex-wrap:wrap}
+    .wirehead button {font-size:13px}
+    .wireScroll {overflow-x:auto}
+    .wiring svg {display:block;min-width:920px;width:100%;margin:6px 0}
+    .hw {cursor:pointer}
+    .hw:hover rect,.hw:focus rect {stroke:#159ad6;stroke-width:3}
+    #pinInfo {background:#eaf4fa;color:#134263;border-radius:6px;padding:9px 14px;font-size:14px;font-weight:600}
+    .portbox {gap:18px;min-width:750px;margin-top:10px}
+    .portbox>strong {font-size:16px;white-space:nowrap}
+    .portbox>div {flex:1}
+    .portline {gap:5px;margin-top:4px;font-size:13px}
+    .portline>b {width:44px}
+    .portline button {flex:1;min-width:54px;padding:3px 0;display:grid;line-height:1.4;border-color:#dbe6ec}
+    .portline small {font-size:12px}
+    .portline button.busy {background:#d8f4ec;color:#006554;border-color:#6fc4b0}
+    .portline button:hover small,.portline button.active small {color:inherit}
+    .portline button.active {outline:2px solid #176ead}
+    .simple > .row {display:none}
+    .reading {padding:8px 12px}
+    .reading h2 {font-size:clamp(18px,2.1vw,25px)}
+    .routeSketch {display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:25px;align-items:center;text-align:center;margin:22px 0}
+    .device {display:grid;gap:5px;padding:16px;background:#eef6ff;border:1px solid #cbdfee}
+    .device:hover {background:#dbecff;color:var(--ink)}
+    .device:last-child {background:#edf9f5;border-color:#bfded5}
+    .device strong {font-size:26px}
+    .device b {font-size:18px}
+    .device span,.returnNote {color:var(--mid);font-size:14px}
+    .direction {color:#0866af}
+    .shaft {height:8px;background:currentColor;margin:15px 12px 15px 0;position:relative}
+    .shaft:after {content:"";position:absolute;right:-12px;top:-7px;border:11px solid transparent;border-left:16px solid currentColor;border-right:0}
+    .reverse {color:var(--mid);font-size:14px}
+    .reading p b {color:#006b60}
+    .breakdown {border-top:1px solid var(--line);padding-top:16px}
+    .split {height:14px;background:#e69934;border-radius:4px;overflow:hidden;margin:12px 0 6px}
+    .split i {display:block;height:100%;background:#1676b7}
+    .parts {display:flex;justify-content:space-between;flex-wrap:wrap;color:#0f659f;margin-bottom:6px}
+    .parts span:last-child {color:#965109}
+    details summary {cursor:pointer;padding:8px 0}
+    @media(max-width:680px){
+      .routeSketch {grid-template-columns:1fr 1fr;gap:6px}
+      .device {padding:9px 3px}
+      .direction {grid-row:2;grid-column:1/-1;margin:10px 5px}
+      .device strong {font-size:20px}
+      .reading {padding:0}
+    }
+    #visual {min-width:0}
+    #explore .row {gap:8px}
+    #explore select {font-size:14px}
+    #legend {margin-left:auto}
+    .source {border-top:1px solid var(--line);padding:12px 0}
+    .heathead,.cluster {display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
+    .heathead {margin-bottom:10px;color:#405d73}
+    .heathead h2,.heathead strong {font-size:16px;color:#143753}
+    .cluster {margin-top:5px}
+    .cluster b {min-width:114px}
+    .chips {display:flex;gap:4px;flex-wrap:wrap;flex:1;min-width:min(220px,100%)}
+    .chips button {min-width:60px;flex:1}
+    .lanes label small {display:block;margin-top:4px}
+    .chips strong {font-size:13px;margin-left:7px}
+    .sllc-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:2px 16px}
+    .sllc-grid .cluster b {min-width:56px}
+    .sllc-grid .chips button {flex:0 0 calc((100% - 8px)/3)}
+    .ramp {display:inline-block;width:75px;height:9px;border-radius:4px;background:linear-gradient(90deg,#e8f2fc,#16588a)}
+    .heat {font-size:12px;padding:7px;min-width:32px;font-weight:600;border:none;border-radius:5px}
+    .heat:hover,.heat:focus-visible {outline:2px solid var(--ink);outline-offset:1px}
+    .heat:disabled {background:white;border:1px dashed #b7c8d5;color:#637487;cursor:default}
+    .matrices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(490px,100%),1fr));gap:14px}
+    .matrixWrap {overflow:auto}
+    .matrix {display:grid;gap:4px;align-items:center;text-align:center;font-size:12px}
+    .matrix b {position:sticky;left:0;background:white;padding:7px 0}
+    .matrix .heat {padding:8px 1px;font-size:12px}
+    .lanes {display:grid;gap:5px;align-items:center;overflow:auto;padding:3px;text-align:center}
+    .lanes button {padding:6px 10px;background:#f7fafc;border-color:#e0e8f0}
+    .lanes button.active,.lanes button:hover {border-color:var(--tx);background:#edf6fe}
+    .lanes span {display:grid;grid-template-columns:minmax(0,1fr) 117px;text-align:right;align-items:center;font-size:13px;font-weight:600;white-space:nowrap}
+    .lanes em {background:#e4edf4;border-radius:3px;min-width:0;margin-right:6px}
+    .lanes i {display:block;height:9px;border-radius:3px;background:currentColor}
+    .lanes label {position:sticky;left:0;background:white;font-size:14px;font-weight:bold;text-align:left;padding:15px 0}
+    #inspect {display:block;margin-top:12px;min-height:22px;overflow-wrap:anywhere}
+    #explore table {font-size:14px}
+    #explore td b {padding:4px 6px;border-radius:5px}
+    .up {background:#e1f4ef;color:#006653}
+    .down {background:#fff1de;color:#8b480d}
+    @media (max-width:720px){
+      #legend {margin-left:0}
+      #modes button {font-size:14px;padding:6px 9px}
+    }
+    footer {
+      padding-bottom: 26px;
+    }
+    @media (max-width: 720px) {
+      .push {
+        margin-left: 0;
+      }
+      h1 {
+        font-size: 21px;
+      }
+      td,
+      th {
+        padding: 8px;
+      }
+      section > .row {
+        gap: 8px;
+      }
+    }
+  </style>
+  <header>
+    <div><strong>ubperf</strong><span>互连流量</span><span class="push">离线报告 · A5</span></div>
+  </header>
+  <main>
+    <div class="row">
+      <h1 id="title"></h1>
+      <div class="push" id="time"></div>
+    </div>
+    <div class="warn" id="alert" role="status"></div>
+    <nav id="modes">
+      <button data-mode="physical">物理拓扑</button>
+      <button data-mode="overview">传输概览</button>
+      <button data-mode="matrix">端口热力图</button>
+      <button data-mode="lanes">时间轴</button>
+      <button data-mode="compare">实验对比</button>
+      <select id="window" class="push" aria-label="当前窗口"></select>
+    </nav>
+    <section id="explore">
+      <div class="row">
+        <select id="metric" aria-label="方向"><option value="peak">双向取峰值</option><option value="tx">TX</option><option value="rx">RX</option></select>
+        <select id="pciEvent" aria-label="PCIe 事件"></select>
+        <select id="linkEvent" aria-label="SLLC 事件"></select>
+        <select id="reference" aria-label="对比窗口"></select>
+        <select id="scale" aria-label="色阶"><option value="sqrt">平方根色阶</option><option value="log">对数色阶</option></select>
+        <select id="units" aria-label="矩阵数值"><option value="rate">实际速率</option><option value="pct">相对源内峰值</option></select>
+        <select id="compareSort" aria-label="对比排序"><option value="change">变化幅度优先</option><option value="delta">分源按速率差</option><option value="port">按测点名称</option></select>
+        <small id="legend"></small>
+      </div>
+      <div id="visual"></div><small id="inspect" aria-live="polite"></small>
+    </section>
+
+    <details id="portDetails" open><summary>查看原始端口数据与协议统计</summary>
+    <details id="detailTrend"><summary>单端点趋势</summary>
+    <section id="history">
+      <div class="row">
+        <h2>窗口趋势</h2>
+        <select id="scope" aria-label="趋势端点"></select
+        ><small>UB 业务字节 / PMU 原始增量 · 点击切换窗口</small><span class="push tx">■ TX 发送</span
+        ><span class="rx">■ RX 接收</span>
+      </div>
+      <div id="timeline"></div>
+    </section>
+    </details>
+    <p id="payload" hidden></p>
+    <nav>
+      <button data-view="traffic">业务流量</button><button data-view="packets">包长与控制</button
+      ><button data-view="protocol">协议与错误</button>
+      <input id="filter" class="push" placeholder="筛选端口，例如 1:1:7" aria-label="端口筛选" />
+      <select id="sort" aria-label="排序">
+        <option value="peak">峰值方向优先</option>
+        <option value="tx">TX 优先</option>
+        <option value="rx">RX 优先</option>
+        <option value="name">按端口编号</option>
+      </select>
+    </nav>
+    <div id="panels"></div>
+    <footer>
+      TX 和 RX 从各自端口观察，Host 与 NPU
+      可能记录同一笔传输，请勿跨端相加。业务字节包含封装和填充。速率按每个端口的实际读取间隔计算，使用十进制单位。<br />
+      “—”
+      表示计数器不可用或分母为零。包长为业务字节除以业务包数。控制占比为控制字节除以业务与控制字节之和。协议列按
+      TX / RX 展示，不与业务包数相加。<span id="note"></span>
+    </footer>
+    </details>
+  </main>
+  <script id="trace" type="application/json">
+    {"windows": [], "references": [], "inventory": {"ports": {"host:1:1:0": "up", "host:1:1:1": "up", "host:1:1:2": "up", "host:1:1:3": "up", "host:1:1:4": "up", "host:1:1:5": "up", "host:1:1:6": "up", "host:1:1:7": "up", "host:1:1:8": "down", "host:0:1:0": "up", "host:0:1:1": "up", "host:0:1:2": "up", "host:0:1:3": "up", "host:0:1:4": "up", "host:0:1:5": "up", "host:0:1:6": "up", "host:0:1:7": "up", "host:0:1:8": "down", "npu:0:0:0": "up", "npu:0:0:1": "down", "npu:0:0:2": "down", "npu:0:0:3": "down", "npu:0:0:4": "down", "npu:0:0:5": "down", "npu:0:0:6": "down", "npu:0:0:7": "down", "npu:0:0:8": "down", "npu:0:1:0": "up", "npu:0:1:1": "up", "npu:0:1:2": "up", "npu:0:1:3": "up", "npu:0:1:4": "up", "npu:0:1:5": "up", "npu:0:1:6": "up", "npu:0:1:7": "up", "npu:0:1:8": "down", "npu:0:1:9": "down", "npu:1:0:0": "up", "npu:1:0:1": "down", "npu:1:0:2": "down", "npu:1:0:3": "down", "npu:1:0:4": "down", "npu:1:0:5": "down", "npu:1:0:6": "down", "npu:1:0:7": "down", "npu:1:0:8": "down", "npu:1:1:0": "up", "npu:1:1:1": "up", "npu:1:1:2": "up", "npu:1:1:3": "up", "npu:1:1:4": "up", "npu:1:1:5": "up", "npu:1:1:6": "up", "npu:1:1:7": "up", "npu:1:1:8": "down", "npu:1:1:9": "down", "npu:2:0:0": "up", "npu:2:0:1": "down", "npu:2:0:2": "down", "npu:2:0:3": "down", "npu:2:0:4": "down", "npu:2:0:5": "down", "npu:2:0:6": "down", "npu:2:0:7": "down", "npu:2:0:8": "down", "npu:2:1:0": "up", "npu:2:1:1": "up", "npu:2:1:2": "up", "npu:2:1:3": "up", "npu:2:1:4": "up", "npu:2:1:5": "up", "npu:2:1:6": "up", "npu:2:1:7": "up", "npu:2:1:8": "down", "npu:2:1:9": "down", "npu:3:0:0": "up", "npu:3:0:1": "down", "npu:3:0:2": "down", "npu:3:0:3": "down", "npu:3:0:4": "down", "npu:3:0:5": "down", "npu:3:0:6": "down", "npu:3:0:7": "down", "npu:3:0:8": "down", "npu:3:1:0": "up", "npu:3:1:1": "up", "npu:3:1:2": "up", "npu:3:1:3": "up", "npu:3:1:4": "up", "npu:3:1:5": "up", "npu:3:1:6": "up", "npu:3:1:7": "up", "npu:3:1:8": "down", "npu:3:1:9": "down", "npu:4:0:0": "up", "npu:4:0:1": "down", "npu:4:0:2": "down", "npu:4:0:3": "down", "npu:4:0:4": "down", "npu:4:0:5": "down", "npu:4:0:6": "down", "npu:4:0:7": "down", "npu:4:0:8": "down", "npu:4:1:0": "up", "npu:4:1:1": "up", "npu:4:1:2": "up", "npu:4:1:3": "up", "npu:4:1:4": "up", "npu:4:1:5": "up", "npu:4:1:6": "up", "npu:4:1:7": "up", "npu:4:1:8": "down", "npu:4:1:9": "down", "npu:5:0:0": "up", "npu:5:0:1": "down", "npu:5:0:2": "down", "npu:5:0:3": "down", "npu:5:0:4": "down", "npu:5:0:5": "down", "npu:5:0:6": "down", "npu:5:0:7": "down", "npu:5:0:8": "down", "npu:5:1:0": "up", "npu:5:1:1": "up", "npu:5:1:2": "up", "npu:5:1:3": "up", "npu:5:1:4": "up", "npu:5:1:5": "up", "npu:5:1:6": "up", "npu:5:1:7": "up", "npu:5:1:8": "down", "npu:5:1:9": "down", "npu:6:0:0": "up", "npu:6:0:1": "down", "npu:6:0:2": "down", "npu:6:0:3": "down", "npu:6:0:4": "down", "npu:6:0:5": "down", "npu:6:0:6": "down", "npu:6:0:7": "down", "npu:6:0:8": "down", "npu:6:1:0": "up", "npu:6:1:1": "up", "npu:6:1:2": "up", "npu:6:1:3": "up", "npu:6:1:4": "up", "npu:6:1:5": "up", "npu:6:1:6": "up", "npu:6:1:7": "up", "npu:6:1:8": "down", "npu:6:1:9": "down", "npu:7:0:0": "up", "npu:7:0:1": "down", "npu:7:0:2": "down", "npu:7:0:3": "down", "npu:7:0:4": "down", "npu:7:0:5": "down", "npu:7:0:6": "down", "npu:7:0:7": "down", "npu:7:0:8": "down", "npu:7:1:0": "up", "npu:7:1:1": "up", "npu:7:1:2": "up", "npu:7:1:3": "up", "npu:7:1:4": "up", "npu:7:1:5": "up", "npu:7:1:6": "up", "npu:7:1:7": "up", "npu:7:1:8": "down", "npu:7:1:9": "down"}, "links": [{"a": "host:1:1:7", "b": "npu:0:0:0"}, {"a": "npu:0:1:7", "b": "npu:1:1:7"}, {"a": "npu:0:1:6", "b": "npu:2:1:6"}, {"a": "npu:0:1:4", "b": "npu:4:1:4"}, {"a": "npu:0:1:3", "b": "npu:5:1:4"}, {"a": "npu:0:1:2", "b": "npu:6:1:4"}, {"a": "npu:0:1:1", "b": "npu:7:1:4"}, {"a": "host:1:1:5", "b": "npu:1:0:0"}, {"a": "npu:1:1:5", "b": "npu:2:1:5"}, {"a": "npu:1:1:4", "b": "npu:4:1:3"}, {"a": "npu:1:1:3", "b": "npu:5:1:3"}, {"a": "npu:1:1:2", "b": "npu:6:1:3"}, {"a": "npu:1:1:1", "b": "npu:7:1:3"}, {"a": "host:1:1:3", "b": "npu:2:0:0"}, {"a": "npu:2:1:4", "b": "npu:4:1:2"}, {"a": "npu:2:1:3", "b": "npu:5:1:2"}, {"a": "npu:2:1:2", "b": "npu:6:1:2"}, {"a": "npu:2:1:1", "b": "npu:7:1:2"}, {"a": "host:0:1:7", "b": "npu:4:0:0"}, {"a": "npu:4:1:7", "b": "npu:5:1:7"}, {"a": "npu:4:1:6", "b": "npu:6:1:6"}, {"a": "npu:4:1:5", "b": "npu:7:1:5"}, {"a": "host:0:1:5", "b": "npu:5:0:0"}, {"a": "npu:5:1:5", "b": "npu:6:1:5"}, {"a": "npu:5:1:6", "b": "npu:7:1:6"}, {"a": "host:0:1:3", "b": "npu:6:0:0"}, {"a": "npu:6:1:7", "b": "npu:7:1:7"}, {"a": "host:0:1:1", "b": "npu:7:0:0"}, {"a": "npu:0:1:5", "b": "npu:3:1:5"}, {"a": "npu:1:1:6", "b": "npu:3:1:6"}, {"a": "npu:2:1:7", "b": "npu:3:1:7"}, {"a": "npu:3:1:4", "b": "npu:4:1:1"}, {"a": "npu:3:1:3", "b": "npu:5:1:1"}, {"a": "npu:3:1:2", "b": "npu:6:1:1"}, {"a": "npu:3:1:1", "b": "npu:7:1:1"}, {"a": "host:1:1:1", "b": "npu:3:0:0"}]}}
+  </script>
+  <script>
+    const {windows, references, inventory} = JSON.parse(document.getElementById("trace").textContent);
+    const el = (id) => document.getElementById(id);
+    // Device placement is schematic. A card number alone never establishes a port pair.
+function deviceLayout(chips, cards, pairs, device) {
+  // Only a unique calibrated neighbor establishes a group.
+  const groups = new Map(chips.map((cpu) => [cpu, []]));
+  for (const card of cards) {
+    const neighbors = new Set(pairs.filter((e) => device(e.b) === card).map((e) => device(e.a)));
+    const cpu = neighbors.size === 1 ? [...neighbors][0] : null;
+    if (!groups.has(cpu)) groups.set(cpu, []);
+    groups.get(cpu).push(card);
+  }
+  const blocks = [...groups].sort((a, b) => cards.indexOf(a[1][0]) - cards.indexOf(b[1][0]));
+  const columns = Math.min(2, blocks.length) || 1;
+  const cell = Math.max(1080 / columns, ...blocks.map(([, ns]) => ns.length * 134));
+  const x = new Map(),
+    y = new Map();
+  const panels = blocks
+    .map(([cpu, ns], i) => {
+      const left = (i % columns) * cell,
+        top = Math.floor(i / columns) * 480;
+      if (cpu) {
+        x.set(cpu, left + cell / 2);
+        y.set(cpu, top);
+      }
+      ns.forEach((n, j) => {
+        x.set(n, left + (cell * (j + 0.5)) / ns.length);
+        y.set(n, top);
+      });
+      return `<g class="device-group" data-cpu="${cpu || "unknown"}" transform="translate(${left} ${top})"><rect x="3" y="1" width="${cell - 6}" height="${chips.length ? 260 : 108}" rx="14" fill="#f0f5fa" stroke="#dbe6ee"/>${!cpu && chips.length ? `<text x="${cell / 2}" y="48" text-anchor="middle" fill="#526e82">CPU 关联未确定</text>` : ""}</g>`;
+    })
+    .join("");
+  const rows = Math.ceil(blocks.length / columns);
+  return {
+    x,
+    y,
+    panels,
+    hostWidth: cell,
+    width: cell * columns + (rows > 1 ? 64 : 0),
+    lastY: Math.max(0, rows - 1) * 480,
+  };
+}
+
+function physicalView(topology, windowData, focus, showAll) {
+  const rows = new Map(
+    (windowData?.rows || [])
+      .filter((r) => ["host", "npu"].includes(r.side))
+      .map((r) => [r.port, r]),
+  );
+  const ports = [...new Set([...Object.keys(topology?.ports || {}), ...rows.keys()])];
+  const device = (p) => p.split(":").slice(0, 2).join(":");
+  const name = (d) => (d.startsWith("host:") ? "CPU " : "NPU ") + d.split(":")[1];
+  const label = (p) => {
+    const [side, , unit, port] = p.split(":");
+    return (side === "host" ? "D" : "U") + unit + " · P" + port;
+  };
+  const natural = (a, b) => a.localeCompare(b, "en", { numeric: true });
+  const devices = [...new Set(ports.map(device))].sort(natural);
+  const chips = devices.filter((d) => d.startsWith("host:"));
+  const cards = devices.filter((d) => d.startsWith("npu:"));
+  const byPort = new Map();
+  const key = (a, b) => [a, b].sort().join("|");
+  const edges = new Map();
+  function connect(a, b, kind) {
+    if (b.startsWith("host:") || (a.startsWith("npu:") && natural(a, b) > 0)) [a, b] = [b, a];
+    const edge = { a, b, kind, flows: [] };
+    edges.set(key(a, b), edge);
+    byPort.set(a, b);
+    byPort.set(b, a);
+    return edge;
+  }
+  for (const { a, b } of topology?.links || []) connect(a, b, "calibrated");
+  const calibratedHosts = [...edges.values()].filter((e) => e.a.startsWith("host:"));
+  for (const f of windowData?.paths || []) {
+    const edge = edges.get(key(f.source, f.target)) || connect(f.source, f.target, "candidate");
+    edge.flows.push(f);
+    if (f.status === "mismatch") edge.kind = "mismatch";
+  }
+  const links = [...edges.values()];
+  const hot = windowData?.paths?.[0];
+  const selected = focus || (hot && device(hot.source)) || cards[0] || chips[0];
+  const connects = (e) => [device(e.a), device(e.b)].includes(selected);
+  const {
+    x,
+    y: row,
+    panels,
+    width,
+    hostWidth,
+    lastY,
+  } = deviceLayout(chips, cards, calibratedHosts, device);
+  const hostLinks = links.filter((e) => e.a.startsWith("host:"));
+  const peerLinks = links.filter((e) => e.a.startsWith("npu:"));
+  const visible = peerLinks.filter((e) => showAll || e.flows.length || (focus && connects(e)));
+  const top = chips.length ? 164 : 12;
+  const bottom = top + 88;
+  const peak = Math.max(1, ...links.map((e) => e.flows[0]?.tx || 0));
+  const amount = (n) =>
+    n == null
+      ? "—"
+      : n === 0
+        ? "0 B"
+        : n < 1024
+          ? n + " B"
+          : n < 1048576
+            ? (n / 1024).toFixed(1) + " KiB"
+            : Number((n / 1048576).toFixed(2)) + " MiB";
+  const svgText = (cx, y, text, size = 13, color = "#294660", weight = 500) =>
+    `<text x="${cx}" y="${y}" font-size="${size}" fill="${color}" font-weight="${weight}" text-anchor="middle">${text}</text>`;
+  const icons = `<defs>
+    <g id="cpuIcon" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round">
+     <rect x="-14" y="-14" width="28" height="28" rx="4"/><rect x="-8" y="-8" width="16" height="16" rx="2"/>
+     ${[0, 90, 180, 270].map((a) => '<path transform="rotate(' + a + ')" d="M-8 -18v4 M0 -18v4 M8 -18v4"/>').join("")}
+    </g>
+    <g id="npuIcon" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+     <rect x="-22" y="-14" width="44" height="27" rx="3"/><rect x="-8" y="-9" width="16" height="16" rx="2"/>
+     <path d="M-17 -8h5v6h-5z M-17 1h5v6h-5z M12 -8h5v6h-5z M12 1h5v6h-5z M-13 13v4h21v-4 M-8 13v4 M-3 13v4 M2 13v4"/>
+     <path d="M-4 -5h8v8h-8z" fill="currentColor"/>
+    </g></defs>`;
+  function node(d) {
+    const cpu = d.startsWith("host:"),
+      cx = x.get(d),
+      cy = row.get(d) + (cpu ? 41 : top + 44);
+    const w = cpu ? hostWidth - 18 : 116;
+    const active = links.some((e) => e.flows.length && [device(e.a), device(e.b)].includes(d));
+    const border = d === selected ? "#086bbc" : active ? "#069b80" : "#c7d6e3";
+    const fill = cpu ? "#143753" : active ? "#e8f8f3" : "#f6f9fc";
+    const ink = cpu ? "#ffffff" : active ? "#006556" : "#32516b";
+    const icon = cpu ? -63 : 0;
+    const title = cpu
+      ? svgText(0, 6, name(d), 19, ink, 700)
+      : svgText(0, 26, name(d), 16, ink, 700);
+    return `<g class="hw" data-device="${d}" tabindex="0" role="button" aria-label="${name(d)}" transform="translate(${cx} ${cy})">
+      <rect x="${-w / 2}" y="${cpu ? -32 : -44}" width="${w}" height="${cpu ? 64 : 88}" rx="10" fill="${fill}" stroke="${border}" stroke-width="${d === selected ? 3 : 1.5}"/>
+      <use href="#${cpu ? "cpu" : "npu"}Icon" x="${icon}" y="${cpu ? 0 : -11}" color="${ink}"/>${title}</g>`;
+  }
+  function style(e) {
+    const f = e.flows[0],
+      active = !!f;
+    const color =
+      e.kind === "mismatch"
+        ? "#b55809"
+        : e.kind === "candidate"
+          ? "#8057c8"
+          : active
+            ? "#00816e"
+            : focus && connects(e)
+              ? "#387bb6"
+              : "#adbfce";
+    const size = active ? 2 + 3 * Math.sqrt(f.tx / peak) : 1.6;
+    const dash = e.kind === "candidate" ? 'stroke-dasharray="6 4"' : "";
+    const tip = e.flows
+      .map((v) => v.source + " → " + v.target + " · TX " + amount(v.tx) + " / RX " + amount(v.rx))
+      .join(" | ");
+    return { color, size, dash, tip: tip || e.a + " ↔ " + e.b };
+  }
+  function arrow(cx, y, angle, color) {
+    return `<path transform="translate(${cx} ${y}) rotate(${angle})" d="M-6 -6L6 0L-6 6Z" fill="${color}"/>`;
+  }
+  const line = (path, s) =>
+    `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="${s.size}" ${s.dash}/>`;
+  const hostDrawing = hostLinks
+    .map((e) => {
+      const same = hostLinks
+        .filter((l) => device(l.a) === device(e.a))
+        .sort((a, b) => x.get(device(a.b)) - x.get(device(b.b)) || natural(a.a, b.a));
+      const start = x.get(device(e.a)) + hostWidth * ((same.indexOf(e) + 0.5) / same.length - 0.5);
+      const groupLinks = hostLinks.filter((l) => device(l.b) === device(e.b));
+      const end = x.get(device(e.b)) + 60 * (groupLinks.indexOf(e) - (groupLinks.length - 1) / 2),
+        s = style(e);
+      const from = row.get(device(e.a)),
+        to = row.get(device(e.b));
+      if (from !== to) {
+        const lane = width - 10;
+        const path = `M${start} ${from + 96} V${from + 112} H${lane} V${to + 130} H${end} V${to + 142}`;
+        const flow = e.flows[0];
+        return `<g><title>${s.tip}</title>${line(path, s)}
+          ${svgText(start, from + 89, label(e.a), 12, "#37566e", 600)}
+          ${svgText(end, to + 157, label(e.b), 12, "#37566e", 600)}
+          ${flow ? arrow(lane, (from + to) / 2 + 120, (flow.source === e.a) === to > from ? 90 : -90, s.color) : ""}</g>`;
+      }
+      const mid = (start + end) / 2;
+      return `<g transform="translate(0 ${row.get(device(e.a))})"><title>${s.tip}</title>${line("M" + start + " 96 C" + start + " 122 " + end + " 114 " + end + " 142", s)}
+      ${svgText(start, 89, label(e.a), 12, "#37566e", 600)}${svgText(end, 157, label(e.b), 12, "#37566e", 600)}
+      ${e.flows.length ? arrow(mid, 118, e.flows[0].source === e.a ? 90 : -90, s.color) : ""}</g>`;
+    })
+    .join("");
+  const span = (e) => Math.abs(x.get(device(e.a)) - x.get(device(e.b)));
+  const compact = visible.length <= 4;
+  const lanes = [...visible].sort((a, b) => span(a) - span(b));
+  const depth = (e) => (compact ? 62 + 46 * lanes.indexOf(e) : 50 + (110 * span(e)) / width);
+  const paths = visible
+    .sort((a, b) => a.flows.length - b.flows.length || span(b) - span(a))
+    .map((e) => {
+      const a = x.get(device(e.a)),
+        b = x.get(device(e.b)),
+        s = style(e),
+        y = bottom + depth(e);
+      const from = row.get(device(e.a)),
+        to = row.get(device(e.b));
+      if (from !== to) {
+        const offset = 32 + Math.min(110, span(e) / 10);
+        const lane = width - 50 + (lanes.indexOf(e) % 10) * 4;
+        const source = bottom + from + offset,
+          target = bottom + to + offset;
+        const route = `M${a} ${bottom + from} V${source} H${lane} V${target} H${b} V${bottom + to}`;
+        const flow = e.flows[0];
+        return `<g class="peer-link"><title>${s.tip}</title>${line(route, s)}${flow ? arrow(lane, (source + target) / 2, (flow.source === e.a) === to > from ? 90 : -90, s.color) : ""}</g>`;
+      }
+      const dir = Math.sign(b - a);
+      const start = a + dir * (12 - 12 * lanes.indexOf(e));
+      const path = compact
+        ? `M${start} ${bottom} V${y - 16} q0 16 ${16 * dir} 16 H${b - 16 * dir} q${16 * dir} 0 ${16 * dir} -16 V${bottom}`
+        : "M" +
+          a +
+          " " +
+          bottom +
+          " C" +
+          a +
+          " " +
+          (bottom + (depth(e) * 4) / 3) +
+          " " +
+          b +
+          " " +
+          (bottom + (depth(e) * 4) / 3) +
+          " " +
+          b +
+          " " +
+          bottom;
+      const f = e.flows[0],
+        mid = ((compact ? start : a) + b) / 2;
+      const badge =
+        f && visible.length <= 4
+          ? `<rect x="${mid - 38}" y="${y - 11}" width="76" height="22" rx="5" fill="white" stroke="${s.color}"/>${svgText(mid, y + 4, amount(f.tx), 12, s.color, 700)}`
+          : "";
+      return `<g class="peer-link" transform="translate(0 ${from})"><title>${s.tip}</title>${line(path, s)}${badge}${f ? arrow(mid + (f.source === e.a ? 1 : -1) * (badge ? 46 : 0), y, f.source === e.a ? 0 : 180, s.color) : ""}</g>`;
+    })
+    .join("");
+  const pinLabels = cards
+    .map((d) => {
+      const attached = visible.filter((e) => [device(e.a), device(e.b)].includes(d));
+      if (!attached.length) return "";
+      const active = attached.filter((e) => e.flows.length);
+      const pins = (active.length ? active : attached).map((e) => (device(e.a) === d ? e.a : e.b));
+      const text =
+        pins.length === 1
+          ? label(pins[0])
+          : pins.length === 2
+            ? pins.map((p) => label(p).replace(" · ", "/")).join("  |  ")
+            : pins.length + " 个端口";
+      return `<g transform="translate(0 ${row.get(d)})"><rect x="${x.get(d) - 58}" y="${bottom + 3}" width="116" height="20" rx="5" fill="white"/>${svgText(x.get(d), bottom + 17, text, 12, "#175576", 600)}</g>`;
+    })
+    .join("");
+  const height =
+    lastY + bottom + Math.max(lastY && visible.length ? 148 : 0, ...visible.map(depth)) + 24;
+  const portList = ports.filter((p) => device(p) === selected).sort(natural);
+  const controls = group(portList, (p) => p.split(":")[2])
+    .map(([unit, items]) => {
+      const buttons = items.map((p) => {
+        const other = byPort.get(p),
+          r = rows.get(p);
+        const active = r && (r.tx_business_bytes || r.rx_business_bytes);
+        const hint = other ? name(device(other)) + " " + label(other) : "未配对";
+        const state =
+          !r && topology?.ports[p] === "down"
+            ? "链路断开"
+            : r
+              ? "TX " + amount(r.tx_business_bytes) + " / RX " + amount(r.rx_business_bytes)
+              : topology?.ports[p] === "up"
+                ? "链路正常"
+                : "未采集";
+        return `<button data-pin="${p}" title="${p} · ${hint} · ${state}" class="${active ? "busy" : ""}"><b>P${p.split(":")[3]}</b><small>${other ? name(device(other)) : topology?.ports[p] === "down" ? "断开" : "—"}</small></button>`;
+      });
+      return `<div class="portline"><b>${selected.startsWith("host:") ? "Die " : "UB "}${unit}</b>${buttons.join("")}</div>`;
+    })
+    .join("");
+  const hint = windowData?.rows?.length
+    ? "点击端口查看对端和收发量。"
+    : "点击端口查看对端和链路状态。";
+  const message =
+    focus && !links.some(connects)
+      ? name(selected) + " 暂无已标定或候选端口关联。"
+      : focus
+        ? hint
+        : hot
+          ? name(device(hot.source)) +
+            "  " +
+            label(hot.source) +
+            "  →  " +
+            name(device(hot.target)) +
+            "  " +
+            label(hot.target) +
+            "　TX " +
+            amount(hot.tx) +
+            "　RX " +
+            amount(hot.rx)
+          : "点击设备查看端口。" + hint;
+  return `<div class="wiring"><div class="wirehead"><h2>${chips.length} CPU　${cards.length} NPU</h2>${windowData?.rows?.length ? `<small>实线 已标定　<span style="color:#8057c8">虚线 候选</span>　<span style="color:#00816e">箭头 主流量方向</span>　<span style="color:#b55809">橙色 计数偏差超过 2%</span></small>` : "<small>按标定连接分组 · 点击 NPU 展开卡间连接</small>"}
+    <button ${peerLinks.length ? "" : "hidden"} id="mesh" class="push" aria-pressed="${showAll}">${showAll ? "收起卡间连线" : "全部卡间连线 (" + peerLinks.length + ")"}</button></div>
+    <div class="wireScroll"><svg style="min-width:${Math.max(920, width * 0.85)}px" viewBox="0 0 ${width} ${height}" role="group" aria-label="CPU 和 NPU 端口连接">${icons}${panels}${hostDrawing}${paths}${devices.map(node).join("")}${pinLabels}</svg></div>
+    <div id="pinInfo" role="status">${message}</div>
+    <div class="wireScroll"><div class="portbox"><strong>${name(selected)}</strong><div>${controls}</div></div></div></div>`;
+}
+
+    const staticTopology = windows.length===0;
+    if(staticTopology) windows.push({rows:[]});
+    const sides = [...new Set(windows[0].rows.map((r) => r.side))].sort();
+    const fmt = (x, d = 0) =>
+      x == null
+        ? "—"
+        : x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+    const volume = (x) => {
+      if (x == null) return "—";
+      const k = Math.min(4, Math.floor(Math.log10(Math.max(1, x)) / 3));
+      return fmt(x / 1000 ** k, k ? 2 : 0) + " " + ["B", "KB", "MB", "GB", "TB"][k];
+    };
+    const sum = (rows, key) => rows.reduce((s, r) => s + r[key], 0);
+    let selected = 0,
+      view = "traffic";
+    const isPMU = (s) => s === "pcie" || s === "sllc";
+    const events = (r) => Object.keys(r).filter((k) => /^(tx|rx)_/.test(k) && !k.endsWith("_per_s"));
+    const hasUB = sides.some((s) => !isPMU(s));
+    document.querySelectorAll("[data-view], footer").forEach((e) => e.hidden = !hasUB);
+    for (const side of sides) {
+      if (!isPMU(side)) {
+        el("scope").add(new Option(side.toUpperCase(), side));
+        continue;
+      }
+      for (const r of windows[0].rows.filter((r) => r.side === side)) {
+        const families = new Set(events(r).map((k) => k.slice(3)));
+        for (const family of families)
+          el("scope").add(new Option(r.port + " · " + family, r.port + "/" + family));
+      }
+    }
+    function timeline() {
+      el("detailTrend").hidden = windows.length === 1;
+      if (!el("detailTrend").open) return;
+      const [scope, family] = el("scope").value.split("/");
+      const label = (x) => family ? fmt(x) : volume(x);
+      const series = windows.map((w) => {
+        if (family) {
+          const row = w.rows.find((r) => r.port === scope);
+          return [row["tx_" + family], row["rx_" + family]];
+        }
+        const rows = w.rows.filter((r) => r.side === el("scope").value);
+        return [sum(rows, "tx_business_bytes"), sum(rows, "rx_business_bytes")];
+      });
+      const peak = series.reduce((m, [x, y]) => Math.max(m, x || 0, y || 0), 1);
+      el("timeline").innerHTML = series
+        .map(
+          ([x, y], i) =>
+            `<button data-window="${i}" title="TX ${label(x)} / RX ${label(y)}" class="${i === selected ? "active" : ""}">
+     <div><b style="height:${(40 * (x || 0)) / peak}px;background:var(--tx)"></b><b style="height:${(40 * (y || 0)) / peak}px;background:var(--rx)"></b></div>#${i + 1}</button>`,
+        )
+        .join("");
+    }
+    function monitorPanel(side, rows) {
+      const keys = [...new Set(rows.flatMap(events))];
+      const sort = el("sort").value;
+      const score = (r) => Math.max(0, ...keys.filter((k) => sort === "peak" || k.startsWith(sort))
+        .map((k) => r[k + "_per_s"] || 0));
+      rows.sort((a, b) => sort === "name" ? a.port.localeCompare(b.port) : score(b) - score(a));
+      const peak = keys.map((key) => Math.max(1, ...rows.map((r) => r[key + "_per_s"] || 0)));
+      function cell(row, key, index) {
+        const rate = row[key + "_per_s"];
+        if (rate == null) return "<td>—</td>";
+        const net = row["net_" + key + "_per_s"];
+        return `<td class="${key.slice(0, 2)}"><b>${fmt(row[key])}</b>
+          <div><span class="track"><i style="width:${100 * rate / peak[index]}%"></i></span>${fmt(rate,1)}/s</div>
+          ${net == null ? "" : "<small>扣基线 " + fmt(net,1) + "/s</small>"}</td>`;
+      }
+      return `<section><div class="row"><h2>${side === "pcie" ? "PCIe" : "SLLC"}</h2>
+        <small>原始增量与每秒速率 · 每列独立缩放 · 不折算字节</small></div>
+        <div class="table"><table><thead><tr><th>PMU${side === "pcie" ? " @ BDF" : ""}</th>
+        ${keys.map(k => "<th>"+k+"</th>").join("")}</tr></thead><tbody>
+        ${rows.map(r => "<tr><td><code>"+r.port+"</code></td>"+keys.map((k,i)=>cell(r,k,i)).join("")+"</tr>").join("")}
+        </tbody></table></div></section>`;
+    }
+    function panel(side, rows) {
+      if (isPMU(side)) return monitorPanel(side, rows);
+      const score = (r) =>
+        el("sort").value === "peak" ? Math.max(r.tx_Bps, r.rx_Bps) : r[el("sort").value + "_Bps"];
+      rows.sort((a, b) =>
+        el("sort").value === "name"
+          ? a.port.localeCompare(b.port, "en", { numeric: true })
+          : score(b) - score(a),
+      );
+      const peak = rows.reduce((m, r) => Math.max(m, r.tx_Bps, r.rx_Bps), 1);
+      const bar = (x, c) =>
+        `<td class="rate ${c}"><span class="track"><i style="width:${(100 * x) / peak}%"></i></span>${volume(x)}/s</td>`;
+      const cell = (x) => `<td>${x}</td>`;
+      const pair = (r, k, d = 0) => cell(fmt(r["tx_" + k], d) + " / " + fmt(r["rx_" + k], d));
+      const net = "tx_net_Bps" in rows[0];
+      const headings = {
+        traffic: ["TX 速率", "RX 速率", "TX 业务量", "RX 业务量", "间隔 (s)"],
+        packets: ["业务包数", "平均包长 (B)", "控制包数", "控制占比 (%)"],
+        protocol: ["UB Memory", "UMOC CTPH", "UMOC NTPH", "重试请求", "重试 ACK", "CRC"],
+      };
+      if (net) headings.traffic.push("扣基线 TX / RX (B/s)");
+      function cells(r) {
+        if (view === "traffic")
+          return (
+            bar(r.tx_Bps, "tx") +
+            bar(r.rx_Bps, "rx") +
+            cell(volume(r.tx_business_bytes)) +
+            cell(volume(r.rx_business_bytes)) +
+            cell(fmt(r.tx_seconds, 3)) +
+            (net ? pair(r, "net_Bps") : "")
+          );
+        if (view === "packets")
+          return (
+            pair(r, "packets") +
+            pair(r, "mean_packet_B", 1) +
+            pair(r, "control_packets") +
+            pair(r, "control_pct", 2)
+          );
+        return (
+          pair(r, "mem") +
+          pair(r, "ctph") +
+          pair(r, "ntph") +
+          cell(fmt(r.retry_req_sum)) +
+          cell(fmt(r.retry_ack_sum)) +
+          cell(fmt(r.crc_error_sum))
+        );
+      }
+      return `<section><div class="row"><h2>${side.toUpperCase()}</h2>
+    <small>${rows.length} 个端口 · ${side === "host" ? "芯片 / Die / 端口" : "设备 / UB / 端口"}</small>
+    <b class="tx push">TX ${volume(sum(rows, "tx_business_bytes"))}</b>
+    <b class="rx">RX ${volume(sum(rows, "rx_business_bytes"))}</b></div>
+    <div class="table"><table><thead><tr><th>端口</th>${headings[view].map((h) => "<th>" + h + "</th>").join("")}</tr></thead>
+    <tbody>${rows.map((r) => "<tr><td><code>" + r.port + "</code></td>" + cells(r) + "</tr>").join("")}</tbody></table></div></section>`;
+    }
+    // Source-specific scales for UB, PCIe and SLLC measurements.
+function intensity(x, peak) {
+  if (!peak || !x) return 0;
+  const fraction = x / peak;
+  return el("scale").value === "log"
+    ? Math.log1p(999 * fraction) / Math.log(1000)
+    : Math.sqrt(fraction);
+}
+function tile(row, peak, text) {
+  const x = value(row);
+  if (x == null) return '<button class="heat" disabled title="未采集">—</button>';
+  const strength = intensity(x, peak);
+
+  const style =
+    x === 0
+      ? "background:#f1f4f7;color:#637487"
+      : "background:hsl(209,72%," +
+        (91 - 60 * strength) +
+        "%);color:" +
+        (strength > 0.61 ? "white" : "#092236");
+  return (
+    '<button class="heat" style="' +
+    style +
+    '" data-port="' +
+    row.port +
+    '" title="' +
+    describe(row) +
+    '">' +
+    text +
+    "</button>"
+  );
+}
+function groupLabel(row) {
+  const [side, chip, die] = row.port.split(":");
+  if (side === "host") return "CPU " + chip + " · Die " + die;
+  if (side === "npu") return "NPU " + chip;
+  if (row.side === "pcie") return row.port.split("@")[0].replace("hisi_", "");
+  return row.port.split("_")[1].toUpperCase();
+}
+function shortName(row) {
+  if (row.side === "pcie") return row.port.split("@0000:")[1];
+  if (row.side === "sllc") return "L" + row.port.split("_sllc")[1];
+  const [, , die, port] = row.port.split(":");
+  return (row.side === "npu" ? "U" + die + " · " : "") + "P" + port;
+}
+function hottest(points) {
+  return points.reduce(
+    (best, r) => (value(r) != null && (!best || value(r) > value(best)) ? r : best),
+    null,
+  );
+}
+function heatLabel(row, peak) {
+  const n = value(row);
+  if (el("units").value === "rate") return compactRate(n);
+  const pct = peak ? (100 * n) / peak : 0;
+  return pct > 0 && pct < 1 ? "&lt;1%" : fmt(pct) + "%";
+}
+function heatmap(rows) {
+  el("legend").innerHTML = '<span class="ramp"></span> 低 → 高 · 各源独立着色';
+  el("inspect").textContent =
+    "UB 使用 B/s，PCIe 和 SLLC 使用事件计数/s。K、M、G 为十进制。0 表示无增量，— 表示未采集。";
+  return (
+    ["npu", "host", "pcie", "sllc"]
+      .map((side) => {
+        const points = rows.filter((r) => r.side === side).sort((a, b) => natural(a.port, b.port));
+        if (!points.length) return "";
+        const best = hottest(points),
+          peak = value(best);
+        const active = points.filter((r) => value(r) > 0).length;
+        const summary = peak > 0 ? groupLabel(best) + " · " + shortName(best) : "";
+        const heading = `<div class="heathead"><h2>${names[side]}</h2><small>${el("units").value === "pct" ? "源内峰值占比" : isPMU(side) ? "计数/s" : "B/s"}</small><small>${active} / ${points.length} 活跃</small><span class="push">${summary}</span><strong>峰值 ${unit(side, peak)}</strong></div>`;
+        const grid =
+          side === "npu"
+            ? matrix(points, peak)
+            : group(points, groupLabel)
+                .map(
+                  ([groupName, parts]) =>
+                    `<div class="cluster"><b>${groupName}</b><div class="chips">${parts.map((r) => tile(r, peak, shortName(r) + "<strong>" + heatLabel(r, peak) + "</strong>")).join("")}</div></div>`,
+                )
+                .join("");
+        return `<article class="source">${heading}<div class="${side === "sllc" ? "sllc-grid" : ""}">${grid}</div></article>`;
+      })
+      .join("") + pciRoutes()
+  );
+}
+function compactRate(n) {
+  if (!n) return "0";
+  if (n < 1) return "&lt;1";
+  const k = Math.min(4, Math.floor(Math.log10(n) / 3));
+  const scaled = n / 1000 ** k;
+  return fmt(scaled, scaled < 100 ? 1 : 0) + ["", "K", "M", "G", "T"][k];
+}
+function matrix(points, peak) {
+  const lookup = new Map(points.map((r) => [r.port, r]));
+  const devices = group(points, (r) => r.port.split(":")[1]).map(([id]) => id);
+  const grids = group(points, (r) => r.port.split(":")[2]).map(([die, ports]) => {
+    const cols = group(ports, (r) => r.port.split(":")[3]).map(([id]) => id);
+    const head = cols.map((id) => "<span>P" + id + "</span>").join("");
+    const lines = devices.map((id) => {
+      const cells = cols.map((col) => {
+        const r = lookup.get("npu:" + id + ":" + die + ":" + col);
+        return tile(r, peak, heatLabel(r, peak));
+      });
+      return "<b>NPU " + id + "</b>" + cells.join("");
+    });
+    return (
+      '<div class="matrixWrap"><div class="matrix" style="grid-template-columns:55px repeat(' +
+      cols.length +
+      ',minmax(38px,1fr))"><b>UB ' +
+      die +
+      "</b>" +
+      head +
+      lines.join("") +
+      "</div></div>"
+    );
+  });
+  return '<div class="matrices">' + grids.join("") + "</div>";
+}
+function directionPeak(rows, side, d) {
+  let best = { n: null, port: "" };
+  for (const row of rows) {
+    if (row.side !== side) continue;
+    const n = rate(row, d);
+    if (n != null && (best.n == null || n > best.n)) best = { n, port: row.port };
+  }
+  return best;
+}
+function lanes() {
+  el("legend").innerHTML = '<b class="tx">■ TX 发送</b>　<b class="rx">■ RX 接收</b>　每行独立缩放';
+  el("inspect").textContent =
+    "每列为一个采样窗口。TX 和 RX 取各自的最高速率，可能来自不同测点。点击列切换窗口。";
+  const header = windows
+    .map((w, i) => "<small>#" + (i + 1) + " · " + fmt(w.duration, 3) + " s</small>")
+    .join("");
+  const lines = order.map((side) => {
+    const pairs = windows.map((w) => ["tx", "rx"].map((d) => directionPeak(w.rows, side, d)));
+    const peak = pairs.flat().reduce((m, v) => Math.max(m, v.n || 0), 0);
+    const cells = pairs.map((pair, i) => {
+      const title = pair
+        .map(({ n, port }, j) => (j ? "RX " : "TX ") + unit(side, n) + " " + port)
+        .join(" · ");
+      const bars = pair.map(({ n }, j) => {
+        const pct = peak ? (100 * n) / peak : 0;
+        return (
+          '<span class="' +
+          (j ? "rx" : "tx") +
+          '"><em><i style="width:' +
+          pct +
+          '%"></i></em>' +
+          unit(side, n) +
+          "</span>"
+        );
+      });
+      return (
+        '<button data-index="' +
+        i +
+        '" title="' +
+        title +
+        '" class="' +
+        (selected === i ? "active" : "") +
+        '">' +
+        bars.join("") +
+        "</button>"
+      );
+    });
+    return (
+      `<label>${names[side]}<small>${el("units").value === "pct" ? "源内峰值占比" : isPMU(side) ? "计数/s" : "B/s"}</small></label>` +
+      cells.join("")
+    );
+  });
+  return (
+    '<div class="lanes" style="grid-template-columns:85px repeat(' +
+    windows.length +
+    ',minmax(202px,1fr))"><small>方向峰值</small>' +
+    header +
+    lines.join("") +
+    "</div>"
+  );
+}
+
+// Transfer overview and per-direction endpoint checks.
+function amount(bytes) {
+  if (bytes === 0) return "0 B";
+  if (bytes < 1048576) return volume(bytes);
+  const mib = bytes / 1048576;
+  return fmt(mib, Number.isInteger(mib) ? 0 : 2) + " MiB";
+}
+function deviceLabel(port) {
+  const [kind, id] = port.split(":");
+  return kind === "host" ? "Host 芯片 " + id : "NPU " + id;
+}
+function endpoint(port, label, n) {
+  const [kind, , unit, number] = port.split(":");
+  const location = (kind === "host" ? "Die " : "UB 单元 ") + unit + " · 端口 " + number;
+  return (
+    '<button class="device" data-port="' +
+    port +
+    '" title="' +
+    port +
+    '"><small>' +
+    label +
+    "</small><strong>" +
+    deviceLabel(port) +
+    "</strong><span>" +
+    location +
+    "</span><b>" +
+    amount(n) +
+    "</b></button>"
+  );
+}
+function overview() {
+  const w = windows[selected];
+  const f = w.paths[0];
+  const back = w.paths.find((r) => r.source === f.target && r.target === f.source);
+  const known = w.probe_bytes;
+  const delta = f.tx - known;
+  const equal = f.tx === f.rx;
+  const confidence =
+    f.status === "calibrated"
+      ? "端口已标定"
+      : f.status === "candidate"
+        ? "候选配对，尚未标定"
+        : "两端计数偏差超过 2%";
+  const heading = known
+    ? deviceLabel(f.source) + " 向 " + deviceLabel(f.target) + " 拷贝了 " + amount(known)
+    : "流量最大的端口对 · " + deviceLabel(f.source) + " → " + deviceLabel(f.target);
+  const payload =
+    known && delta >= 0
+      ? '<div class="breakdown"><b>正向流量构成 · ' +
+        amount(f.tx) +
+        '</b><div class="split"><i style="width:' +
+        (100 * known) / f.tx +
+        '%"></i></div>' +
+        '<div class="parts"><span>应用数据 <b>' +
+        amount(known) +
+        "</b></span><span>差额 <b>" +
+        amount(delta) +
+        "</b></span></div>" +
+        "<small>多出的部分可能包含封装、填充或同时发生的其他流量。仅凭端口计数无法逐项拆分。</small></div>"
+      : "";
+  const reverse = back ? '<div class="reverse">←　反向发送 ' + amount(back.tx) + "</div>" : "";
+  const check = equal
+    ? "两端计数完全一致。"
+    : "两端相差 " + amount(Math.abs(f.tx - f.rx)) + "（" + fmt(f.error * 100, 2) + "%）。";
+  const explanation =
+    f.status === "candidate"
+      ? "两端流量相近，但还不能确认它们相连。"
+      : f.status === "mismatch"
+        ? "请检查采集时差和背景流量。"
+        : "同一方向的收发计数不重复累加。";
+  el("legend").textContent = "";
+  el("inspect").textContent =
+    "点击设备可查看端口明细。箭头表示收发方向，中间经过的硬件节点尚未确定。";
+  return (
+    '<div class="reading"><h2>' +
+    heading +
+    '</h2><div class="routeSketch">' +
+    endpoint(f.source, "发送端", f.tx) +
+    '<div class="direction"><b>正向发送 ' +
+    amount(f.tx) +
+    '</b><div class="shaft"></div>' +
+    reverse +
+    "</div>" +
+    endpoint(f.target, "接收端", f.rx) +
+    "</div><p><b>" +
+    confidence +
+    "</b>　" +
+    check +
+    explanation +
+    "</p>" +
+    payload +
+    (back
+      ? '<p class="returnNote">反向的 ' +
+        amount(back.tx) +
+        " 由 " +
+        deviceLabel(f.target) +
+        " 发出，单独统计。仅凭这份记录无法判断它的具体用途。</p>"
+      : "") +
+    "</div>"
+  );
+}
+function pciRoutes() {
+  const routes = Object.entries(windows[selected].pci_routes || {});
+  if (!routes.length) return "";
+  return (
+    "<details><summary>PCIe 设备层级</summary>" +
+    routes.map(([d, r]) => `<p>${d}　${r.join(" → ")}</p>`).join("") +
+    "</details>"
+  );
+}
+function pairDetails() {
+  const flows = windows[selected].paths || [];
+  if (!flows.length) return "";
+  const labels = { candidate: "候选", calibrated: "已标定", mismatch: "两端计数偏差" };
+  const issues = flows.filter((f) => f.status === "mismatch").length;
+  const link = (p) => {
+    const [side, id, unit, port] = p.split(":");
+    const name = side === "host" ? "CPU " + id + " D" : "NPU " + id + " U";
+    return `<button data-port="${p}" title="${p}">${name}${unit} P${port}</button>`;
+  };
+  const rows = flows
+    .map(
+      (f) =>
+        `<tr class="${f.status}"><td>${link(f.source)}</td><td>${amount(f.tx)}</td><td>→</td><td>${link(f.target)}</td><td>${amount(f.rx)}</td><td>${fmt(f.skew_ms, 3)} ms</td><td>${fmt(f.error * 100, 2)}%</td><td>${labels[f.status]}</td></tr>`,
+    )
+    .join("");
+  return `<details class="pairs" ${issues ? "open" : ""}><summary>两端计数核对 · ${flows.length} 个方向${issues ? " · " + issues + " 个偏差超过 2%" : ""}</summary><div class="table"><table><thead><tr><th>发送端</th><th>TX</th><th></th><th>接收端</th><th>RX</th><th>边界时差</th><th>计数偏差</th><th>状态</th></tr></thead><tbody>${rows}</tbody></table></div><small>边界时差取两端起始和结束读数中点的最大时间差。计数偏差不能单独判定丢包。</small></details>`;
+}
+
+// All views share the active window and the same raw rate definitions.
+const order = ["pcie", "sllc", "host", "npu"].filter((side) => sides.includes(side));
+const names = { pcie: "PCIe", sllc: "SLLC", host: "CPU UB", npu: "NPU UB" };
+const baselines = [];
+const mixed = hasUB && sides.some(isPMU);
+const showOverview =
+  !mixed && windows.every((w) => w.paths?.length && (w.probe_bytes || w.paths.length <= 2));
+const canDraw = staticTopology || (hasUB && !!inventory?.links?.length);
+let focusDevice = null,
+  showMesh = false,
+  overlay = !staticTopology;
+let mode = showOverview ? "overview" : canDraw ? "physical" : "matrix";
+if (mixed && windows.length > 1) mode = "lanes";
+if (canDraw && location.hash === "#physical") mode = "physical";
+if (!staticTopology && location.hash === "#matrix") mode = "matrix";
+if (windows.length > 1 && location.hash === "#lanes") mode = "lanes";
+function wiring() {
+  el("inspect").textContent =
+    "D = CPU Die，U = NPU UB 单元，P = 端口。灰线为已标定关联，未标定端口不补线。连线不表示中间跳数。";
+  const view = physicalView(
+    inventory,
+    overlay ? windows[selected] : { rows: [] },
+    focusDevice,
+    showMesh,
+  );
+  if (staticTopology) return view;
+  const count = windows[selected].rows.filter((r) => !isPMU(r.side)).length;
+  const coverage = overlay
+    ? `<small>本窗口采集 ${count} 个 UB 端口 · 未采集端口仅显示连接关系</small>`
+    : "";
+  return (
+    `<button id="overlay" aria-pressed="${overlay}">${overlay ? "流量拓扑 · 隐藏流量" : "物理拓扑 · 叠加本次流量"}</button>` +
+    coverage +
+    view
+  );
+}
+windows.forEach((w, i) =>
+  el("window").add(
+    new Option("第 " + (i + 1) + " 次" + (w.probe_bytes ? " · " + amount(w.probe_bytes) : ""), i),
+  ),
+);
+for (const source of [...references, { name: "本次", windows }]) {
+  source.windows.forEach((w, i) => {
+    el("reference").add(new Option(source.name + " · #" + (i + 1), baselines.length));
+    baselines.push(w);
+  });
+}
+if (!references.length && windows.length > 1) el("reference").selectedIndex = 1;
+for (const [side, id] of [
+  ["pcie", "pciEvent"],
+  ["sllc", "linkEvent"],
+]) {
+  const keys = windows[0].rows.filter((r) => r.side === side).flatMap(events);
+  for (const key of new Set(keys.map((k) => k.slice(3))))
+    el(id).add(new Option(names[side] + " · " + key, key));
+  el(id).hidden = !keys.length;
+}
+const rate = (row, d) => {
+  if (!row) return null;
+  const key = isPMU(row.side)
+    ? el(row.side === "pcie" ? "pciEvent" : "linkEvent").value + "_per_s"
+    : "Bps";
+  return row[d + "_" + key] ?? null;
+};
+function value(row) {
+  const d = el("metric").value;
+  if (d !== "peak") return rate(row, d);
+  const rates = ["tx", "rx"].map((dir) => rate(row, dir)).filter((x) => x != null);
+  return rates.length ? Math.max(...rates) : null;
+}
+function unit(side, n) {
+  if (n == null) return "—";
+  return (isPMU(side) ? fmt(n, 1) : volume(n)) + "/s";
+}
+function describe(row) {
+  return (
+    row.port +
+    "   TX " +
+    unit(row.side, rate(row, "tx")) +
+    "   RX " +
+    unit(row.side, rate(row, "rx"))
+  );
+}
+const natural = (a, b) => a.localeCompare(b, "en", { numeric: true });
+function group(rows, key) {
+  const groups = new Map();
+  for (const row of rows) {
+    const k = key(row);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(row);
+  }
+  return [...groups].sort(([a], [b]) => natural(a, b));
+}
+// A single color scale per source. Zero, low activity and missing data stay distinct.
+function compare(rows) {
+  const ref = baselines[el("reference").selectedIndex];
+  const index = new Map(ref.rows.map((r) => [r.port, r]));
+  const current = new Map(rows.map((r) => [r.port, r]));
+  const ports = [...new Set([...index.keys(), ...current.keys()])];
+  const comparisons = ports.map((port) => {
+    const left = index.get(port),
+      right = current.get(port);
+    const a = value(left),
+      b = value(right);
+    const side = (right || left).side;
+    const matched =
+      a != null &&
+      b != null &&
+      (el("metric").value !== "peak" ||
+        ["tx", "rx"].every((d) => (rate(left, d) == null) === (rate(right, d) == null)));
+    const delta = matched ? b - a : null;
+    return { port, side, a, b, delta, change: matched && a ? (100 * delta) / a : null };
+  });
+  const sort = el("compareSort").value;
+  const score = (r) => (r[sort] == null ? -1 : Math.abs(r[sort]));
+  comparisons.sort((x, y) =>
+    sort === "port"
+      ? natural(x.port, y.port)
+      : (sort === "delta" ? natural(x.side, y.side) : 0) ||
+        score(y) - score(x) ||
+        natural(x.port, y.port),
+  );
+  el("legend").textContent =
+    "A 参考 · B 当前 · " +
+    comparisons.filter((r) => r.delta != null).length +
+    " / " +
+    ports.length +
+    " 个测点可比";
+  el("inspect").textContent =
+    "A 窗口 " +
+    fmt(ref.duration, 4) +
+    " s，快照跨度 " +
+    fmt(ref.span_ms, 1) +
+    " ms。方向覆盖不一致或缺测时不计算变化。" +
+    (ref.exit_code ? "参考负载退出码 " + ref.exit_code : "");
+  const lines = comparisons.map(({ port, side, a, b, delta, change }) => {
+    const peak = Math.max(a, b, 1);
+    const cell = (x, c) =>
+      '<td class="rate ' +
+      c +
+      '"><span class="track"><i style="width:' +
+      (100 * x) / peak +
+      '%"></i></span>' +
+      unit(side, x) +
+      "</td>";
+    const sign = delta > 0 ? "+" : delta < 0 ? "−" : "";
+    const percent =
+      change != null ? sign + fmt(Math.abs(change), 1) + "%" : delta > 0 ? "从零增加" : "—";
+    const diff = delta == null ? "—" : sign + unit(side, Math.abs(delta));
+    return (
+      "<tr><td>" +
+      port +
+      "</td>" +
+      cell(a, "tx") +
+      cell(b, "rx") +
+      "<td>" +
+      diff +
+      '</td><td><b class="' +
+      (delta > 0 ? "up" : delta < 0 ? "down" : "") +
+      '">' +
+      percent +
+      "</b></td></tr>"
+    );
+  });
+  return (
+    '<div class="table"><table><thead><tr><th>测点</th><th>A · 参考</th><th>B · 当前</th><th>速率差 B − A</th><th>变化</th></tr></thead><tbody>' +
+    lines.join("") +
+    "</tbody></table></div>"
+  );
+}
+// Draw only observed UB endpoints. PCI ancestry stays separate from transfer attribution.
+// Keep application payload separate from the two counters observing one transfer.
+function renderViews() {
+  const simple = mode === "overview" || mode === "physical";
+  el("explore").classList.toggle("simple", simple);
+  el("portDetails").open = false;
+  el("window").value = selected;
+  el("window").hidden = windows.length === 1;
+  el("reference").hidden = mode !== "compare";
+  el("scale").hidden = mode !== "matrix";
+  el("units").hidden = mode !== "matrix";
+  el("compareSort").hidden = mode !== "compare";
+  el("metric").hidden = simple || mode === "lanes";
+  for (const id of ["pciEvent", "linkEvent"]) el(id).hidden = simple || !el(id).options.length;
+  for (const b of document.querySelectorAll("[data-mode]")) {
+    const v = b.dataset.mode;
+    b.hidden =
+      (v === "physical" && !canDraw) ||
+      (v === "overview" && !showOverview) ||
+      (v === "lanes" && windows.length < 2) ||
+      (v === "matrix" && staticTopology) ||
+      (v === "compare" && baselines.length < 2);
+    b.classList.toggle("active", mode === v);
+  }
+  const frame = el("visual");
+  const key = [el("pciEvent").value, el("linkEvent").value].join("/");
+  // Window changes only move the highlight on the multi-window timeline.
+  if (mode === "lanes" && frame.dataset.series === key) {
+    frame
+      .querySelectorAll("[data-index]")
+      .forEach((cell) => cell.classList.toggle("active", Number(cell.dataset.index) === selected));
+  } else {
+    frame.dataset.series = mode === "lanes" ? key : "";
+    frame.innerHTML =
+      {
+        physical: wiring,
+        overview,
+        lanes,
+        matrix: heatmap,
+        compare,
+      }[mode](windows[selected].rows) +
+      (mode === "overview" ||
+      (mode === "physical" && overlay) ||
+      (mode === "matrix" && !canDraw && !showOverview)
+        ? pairDetails()
+        : "");
+  }
+}
+function selectWindow(i) {
+  const previous = selected;
+  selected = Number(i);
+  if (baselines[el("reference").selectedIndex] === windows[selected] && previous !== selected)
+    el("reference").selectedIndex = baselines.indexOf(windows[previous]);
+  timeline();
+  draw();
+  if (mode === "lanes") {
+    const strip = el("visual").querySelector(".lanes");
+    const cell = strip.querySelector(".active");
+    strip.scrollLeft =
+      cell.getBoundingClientRect().left -
+      strip.getBoundingClientRect().left -
+      (strip.clientWidth - cell.offsetWidth) / 2;
+  }
+}
+el("window").onchange = (e) => selectWindow(e.target.value);
+el("modes").onclick = (e) => {
+  if (e.target.dataset.mode) {
+    mode = e.target.dataset.mode;
+    renderViews();
+  }
+};
+el("explore").onchange = renderViews;
+el("visual").onmouseover = (e) => {
+  const button = e.target.closest("button[title]");
+  if (button) el("inspect").textContent = button.title;
+};
+el("visual").onkeydown = (e) => {
+  const target = e.target.closest("[data-device]");
+  if (target && (e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    focusDevice = target.dataset.device;
+    renderViews();
+    el("visual")
+      .querySelector('[data-device="' + focusDevice + '"]')
+      .focus();
+  }
+};
+el("visual").onclick = (e) => {
+  if (e.target.id === "overlay") {
+    overlay = !overlay;
+    focusDevice = null;
+    showMesh = false;
+    renderViews();
+    return;
+  }
+  const node = e.target.closest("[data-device]");
+  if (node || e.target.id === "mesh") {
+    if (node) {
+      focusDevice = node.dataset.device;
+      showMesh = false;
+    } else showMesh = !showMesh;
+    renderViews();
+    return;
+  }
+  const pin = e.target.closest("[data-pin]");
+  if (pin) {
+    el("visual")
+      .querySelectorAll("[data-pin]")
+      .forEach((b) => b.classList.toggle("active", b === pin));
+    el("pinInfo").textContent = pin.title;
+    return;
+  }
+  const button = e.target.closest("button");
+  if (!button) return;
+  if (button.dataset.index != null) selectWindow(button.dataset.index);
+  if (button.dataset.port) {
+    el("portDetails").open = true;
+    el("filter").value = button.dataset.port;
+    detailsPanel();
+    el("inspect").textContent = button.title + " · 已筛选下方明细";
+  }
+};
+
+    function draw() {
+      renderViews();
+      if(staticTopology) {
+        el("title").textContent="CPU 与 NPU 端口拓扑";
+        for(const id of ["modes","portDetails","detailTrend"]) el(id).style.display="none";
+        return;
+      }
+      const w = windows[selected];
+      el("title").textContent = "第 " + (selected+1)+" 次采集 · 共 "+windows.length+" 次";
+      el("time").textContent =
+        "窗口 " + fmt(w.duration, 4) + " s　最大快照跨度 " + fmt(w.span_ms, 1) + " ms";
+      const annotated = w.rows.find((r) => r.payload_bytes);
+      el("payload").hidden = !annotated;
+      if (annotated)
+        el("payload").textContent =
+          annotated.port +
+          " / " +
+          annotated.payload_direction.toUpperCase() +
+          " · 已知有效数据 " +
+          volume(annotated.payload_bytes) +
+          " · 平均载荷 (B/包) " +
+          fmt(annotated.payload_B_per_packet, 2) +
+          " · 有效占比 (%) " +
+          fmt(annotated.payload_efficiency_pct, 2);
+      const warnings = [];
+      if (w.wide_span) warnings.push("快照跨度超过窗口的 25%。不宜用速率评估短时负载带宽。");
+      if (w.exit_code) warnings.push("被测程序退出码 " + w.exit_code + "。");
+      if (w.rows.some((r) => r.crc_error_sum || r.retry_req_sum))
+        warnings.push("检测到重试请求或 CRC 错误，详见协议与错误。");
+      el("alert").textContent = warnings.join(" ");
+      detailsPanel();
+    }
+    function detailsPanel() {
+      const w = windows[selected];
+      document
+        .querySelectorAll("[data-view]")
+        .forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+      const subset = w.rows.filter((r) => r.port.includes(el("filter").value.trim().toLowerCase()));
+      el("panels").innerHTML =
+        sides
+          .map((s) => {
+            const rows = subset.filter((r) => r.side === s);
+            return rows.length ? panel(s, rows) : "";
+          })
+          .join("") || "<p>没有匹配的端口。</p>";
+      el("note").textContent = "tx_net_Bps" in w.rows[0] ? " 扣基线值仅供参考，负值截为零。" : "";
+    }
+    el("timeline").onclick = (e) => {
+      const b = e.target.closest("button");
+      if (b) {
+        selectWindow(b.dataset.window);
+      }
+    };
+    el("detailTrend").ontoggle = timeline;
+    el("scope").onchange = timeline;
+    el("filter").oninput = el("sort").onchange = detailsPanel;
+    document.querySelectorAll("[data-view]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          view = b.dataset.view;
+          detailsPanel();
+        }),
+    );
+    timeline();
+    draw();
+  </script>
+</html>
