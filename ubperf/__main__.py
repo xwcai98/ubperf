@@ -1,5 +1,5 @@
 """Run ubperf straight from a checkout."""
 
-from .cli import main
+from ubperf.cli import main
 
 raise SystemExit(main())

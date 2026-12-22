@@ -10,7 +10,7 @@ const { execFileSync } = require("node:child_process");
 async function main() {
   const root = path.resolve(__dirname, "..");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ubperf-"));
-  const fixtures = path.join(root, "tests/fixtures");
+  const fixtures = path.join(root, "examples/data");
   function generate(name, ...args) {
     const file = path.join(tmp, name + ".html");
     execFileSync("python3", ["-m", "ubperf", ...args, "--html", file], { cwd: root });
@@ -34,7 +34,7 @@ async function main() {
     const topology = path.join(fixtures, "topology.json");
     for (const args of [
       ["topo", "show", topology],
-      ["report", "tests/fixtures/aiv/fanout.json", "--topology", topology],
+      ["report", "examples/data/aiv/fanout.json", "--topology", topology],
     ]) {
       await p.goto(generate(args[0], ...args));
       assert.equal(await p.locator(".hw").count(), 10);
@@ -168,11 +168,15 @@ async function main() {
     await p.goto(sample + "#scene-3");
     assert.match(await p.textContent("#visual svg"), /CPU 1/);
     assert.match(await p.innerText("#visual"), /疑似中转 1 组/);
-    assert.equal(await p.locator('[data-mode="matrix"]').isVisible(), false);
+    assert.match(await p.innerText("#time"), /最大快照跨度 1,376\.3 ms/);
+    assert.equal(await p.locator('[data-mode="matrix"]').isVisible(), true);
+    assert.equal(await p.isDisabled("#reverseFlow"), true);
+    await p.selectOption("#flowPair", "npu:0/host:1");
     await p.click("#reverseFlow");
     await p.selectOption("#window", "1");
     assert.equal(await p.inputValue("#flowPair"), "npu:0/npu:1");
     assert.match(await p.innerText("#visual"), /疑似中转 6 组/);
+    assert.match(await p.innerText("#time"), /最大快照跨度 1,317\.6 ms/);
     assert.match(await p.textContent("#visual svg"), /TX 4,220 MiB/);
     await p.selectOption("#window", "0");
     assert.equal(await p.locator(".peer-link").count(), 2);

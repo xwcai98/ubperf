@@ -5,7 +5,8 @@ import threading
 from contextlib import ExitStack
 from pathlib import Path
 
-from .backends import CaptureError, ReadFailure, read_cumulative, read_port
+from ubperf.collectors.backends import read_cumulative, read_port
+from ubperf.collectors.commands import CaptureError, ReadFailure
 
 FIELDS = (
     "tx_busi_flit_num",

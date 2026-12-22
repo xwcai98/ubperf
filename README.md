@@ -1,30 +1,59 @@
 # ubperf
 
-采集 Ascend 950DT 的 CPU 和 NPU 互连端口计数，以及 PCIe、SLLC 性能事件。支持终端监测、JSON 记录、CSV 导出和离线 HTML 报告。
+ubperf 是 Ascend 950DT 的 UB 互连流量分析工具。它按端口统计 CPU 与 NPU、NPU 与 NPU 之间的收发量，支持实时监测、连续采样和离线回放。采集 UB 流量时也可以记录 PCIe 和 SLLC 性能事件。
 
-[示例报告](examples/report.html) · [命令与指标](docs/reference.md) · [UB 端口标定](docs/topology.md) · [实测数据](VALIDATION.md)
+[下载示例报告](examples/report.html) · [使用指南](docs/usage.md) · [命令参考](docs/reference.md)
 
-## 采集
+## 快速开始
 
-需要 Python 3.8+。在 A5 主机上采集 NPU 0 的 5 秒流量。
+### 构建与自检
+
+在 A5 主机的仓库根目录运行。需要 Python 3.8 或更高版本，无需安装第三方 Python 包。
 
 ```bash
 python3 build.py
 ./dist/ubperf doctor --source npu
-./dist/ubperf stat --npu 0 --duration 5 -o run.json
-./dist/ubperf report run.json
 ```
 
-用浏览器打开 `run.html`。采集 CPU 端口需要 `ubctl` 权限。显示 CPU 与 NPU 的连接需要[本机标定库](docs/topology.md)。
+自检输出 `OK` 后即可采集。若显示 `FAIL`，参见[权限与依赖](docs/reference.md#权限与依赖)。
 
-## 离线查看
+### 采集 NPU 0 的流量
 
-下载 [report.html](examples/report.html)，用浏览器打开。右上角可切换三个独立场景。
+在负载运行期间执行以下命令，统计 5 秒内各端口的发送量和接收量。
 
-| 场景 | 观测结果 |
+```bash
+mkdir -p samples reports
+./dist/ubperf stat --npu 0 --duration 5 \
+  -o samples/run.json --html reports/run.html
+```
+
+终端显示本次统计结果。用浏览器打开 `reports/run.html` 查看端口分布。`samples/run.json` 保存原始计数和读取时间，可用于[离线回放和实验对比](docs/usage.md)。
+
+### 核对链路两端的流量
+
+上面的命令只采集 NPU 0。要查明对端哪些端口收到了数据，还需同时采集对端，并加载[本机标定库](docs/topology.md)。标定库记录了通过传输实验确认的端口配对关系。
+
+## 报告示例
+
+下载 [report.html](examples/report.html) 后可直接用浏览器打开，无需连接 A5 主机。在右上角选择 **D2D 多卡分流**，查看一次从 NPU 0 到 NPU 1 的异步拷贝。
+
+![NPU 0 的七个端口各发送约 603 MiB，NPU 1 的七个端口分别收到相近的流量](docs/images/d2d.png)
+
+这次拷贝调用了 32 次 `aclrtMemcpyAsync`，每次传输 128 MiB。图中左侧是 NPU 0 的发送量（TX），右侧是 NPU 1 的接收量（RX）。两端各计入约 4,220 MiB。
+
+- **第一行**的两个 P7 是已标定的端口对。
+- **其余六行**中，NPU 2–7 各有一组收发量与两端匹配。虚线框表示可能经过的设备，仅凭计数无法确定实际转发路径。
+
+切换到 **D2D 同步拷贝**，可以看到 CPU 1 的 P7 接收了约 2,115 MiB，P5 发送了约 2,110 MiB。要比较两次实验的条件和结果，见[卡间拷贝复测](docs/validation.md#d2d-拷贝复测)。
+
+## 文档
+
+| 主题 | 内容 |
 |---|---|
-| AIV 双目标直发 | NPU 0 向 NPU 1、2 各写入 512 MiB。每条链路的 TX 为 560 MiB，包含封装等额外流量。 |
-| D2D 多卡分流 | `aclrtMemcpyAsync`，128 MiB × 32。NPU 0 到 NPU 1 匹配到 1 组已标定连接和 6 组疑似中转。 |
-| 疑似 Host 中转 | `aclrtMemcpy`，128 MiB × 16。CPU 1 的两个端口分别接收和发送相近的流量。 |
-
-后两个场景缺少端口读取时间戳，只显示计数。端口计数无法确认实际转发路径或数据是否写入 Host DRAM。
+| [使用指南](docs/usage.md) | 监测运行中的任务、跟踪一次拷贝、导出 CSV、对比实验 |
+| [命令参考](docs/reference.md) | 数据源、端口选择、采样参数、权限和 Python API |
+| [指标说明](docs/metrics.md) | 端口计数与有效载荷的差别、速率计算、采样误差 |
+| [端口标定](docs/topology.md) | 发现设备、运行探测负载、生成本机标定库 |
+| [常见问题](docs/faq.md) | 排查权限错误、拓扑缺失和两端计数偏差 |
+| [实测记录](docs/validation.md) | A5 八卡环境下的传输实验与采集开销 |
+| [项目架构](docs/architecture.md) | 模块职责、数据流、打包和示例报告生成 |

@@ -9,9 +9,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from ubperf import CaptureError, Port, Session
-from ubperf.acquisition import capture
 from ubperf.arguments import parser
-from ubperf.dcmi import DcmiReader
+from ubperf.collectors.acquisition import capture
+from ubperf.collectors.dcmi import DcmiReader
 
 A = "npu:0:1:3"
 B = "npu:5:1:4"
@@ -61,7 +61,7 @@ class Scheduling(unittest.TestCase):
         self.assertFalse(session.trace["windows"])
 
     def test_dcmi_locks_shared_across_reader_modes(self):
-        with patch("ubperf.dcmi.ctypes.CDLL") as lib:
+        with patch("ubperf.collectors.dcmi.ctypes.CDLL") as lib:
             lib.return_value.dcmiv2_init.return_value = 0
             serial = DcmiReader(__file__)
             units = DcmiReader(__file__, by_unit=True)
@@ -72,7 +72,9 @@ class Scheduling(unittest.TestCase):
             self.assertTrue(set(serial.resources(p)).isdisjoint(serial.resources(Port.parse(B))))
 
     def test_linked_selection_and_shortcut_errors(self):
-        data = json.loads((Path(__file__).parent / "fixtures/topology.json").read_text())
+        data = json.loads(
+            (Path(__file__).parent.parent / "examples/data/topology.json").read_text()
+        )
 
         def run(*options):
             args = parser().parse_args(["stat", "--duration", "0.001", *options])

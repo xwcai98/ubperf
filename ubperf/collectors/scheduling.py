@@ -3,8 +3,8 @@
 from concurrent.futures import FIRST_COMPLETED, wait
 from itertools import zip_longest
 
-from .backends import CaptureError
-from .model import Port
+from ubperf.collectors.commands import CaptureError
+from ubperf.model import Port
 
 
 def endpoint_pairs(ports, links):

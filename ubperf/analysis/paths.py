@@ -1,8 +1,8 @@
 """Match simultaneous endpoint deltas. Traffic alone cannot prove a physical hop."""
 
-from .flows import flow_groups
-from .quality import pair_skew_ms
-from .topology import validate
+from ubperf.analysis.flows import flow_groups
+from ubperf.analysis.quality import pair_skew_ms
+from ubperf.topology.inventory import validate
 
 
 def association(a, b, calibrated):

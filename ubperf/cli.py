@@ -5,16 +5,17 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import output, topology
-from .acquisition import capture, ids, sources
-from .arguments import parser
-from .backends import CaptureError
-from .model import Port
-from .calibration import calibrate
-from .dcmi import DcmiReader
-from .doctor import doctor
-from .metrics import analyze
-from .paths import annotate_probe, attach
+from ubperf import output
+from ubperf.analysis.metrics import analyze
+from ubperf.analysis.paths import annotate_probe, attach
+from ubperf.arguments import parser
+from ubperf.collectors.acquisition import capture, ids, sources
+from ubperf.collectors.commands import CaptureError
+from ubperf.collectors.dcmi import DcmiReader
+from ubperf.doctor import doctor
+from ubperf.model import Port
+from ubperf.topology import inventory as topology
+from ubperf.topology.calibration import calibrate
 
 
 def payload_spec(text):
@@ -27,7 +28,7 @@ def payload_spec(text):
 
 def topo_command(args):
     if args.action == "probe":
-        from .probe import sweep
+        from ubperf.topology.probe import sweep
 
         data = topology.load(args.inventory, live=True)
         available = {Port.parse(p).device for p in data["ports"] if p.startswith("npu:")}

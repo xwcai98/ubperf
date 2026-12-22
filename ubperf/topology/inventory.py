@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-from .backends import Port, discover, run
+from ubperf.model import Port
 
 SCHEMA = "ubperf/topology/1"
 
@@ -18,6 +18,9 @@ def machine_key():
 
 
 def inventory():
+    from ubperf.collectors.backends import discover
+    from ubperf.collectors.commands import run
+
     ports = {str(p): state for p, state in discover().items()}
     routes = {}
     for device in sorted(Path("/sys/class/nvme").glob("nvme[0-9]*")):

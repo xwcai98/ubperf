@@ -9,15 +9,14 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from tests.samples import FIXTURES
 from ubperf import CaptureError, Port
-from ubperf.cache import card_ports
+from ubperf.analysis.metrics import analyze
+from ubperf.analysis.paths import attach
 from ubperf.cli import main
-from ubperf.metrics import analyze
-from ubperf.paths import attach
-from ubperf.storage import stream_trace
+from ubperf.output.storage import stream_trace
 from ubperf.topology import load
-
-FIXTURES = Path(__file__).resolve().parent / "fixtures"
+from ubperf.topology.cache import card_ports
 
 
 class Workflow(unittest.TestCase):
@@ -34,7 +33,7 @@ class Workflow(unittest.TestCase):
         result = {Port("npu", 2, 1, 9): "down"}
         query = Mock(return_value=result)
         with patch.dict(os.environ, XDG_CACHE_HOME=str(self.root)), patch(
-            "ubperf.cache.time.monotonic", return_value=10
+            "ubperf.topology.cache.time.monotonic", return_value=10
         ) as clock:
             for _ in range(2):
                 self.assertEqual(card_ports(2, query), result)

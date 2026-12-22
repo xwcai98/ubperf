@@ -6,8 +6,8 @@ import sys
 import time
 from pathlib import Path
 
-from .model import Port
-from .storage import raw
+from ubperf.model import Port
+from ubperf.output.storage import raw
 
 MAX_AGE = 300
 

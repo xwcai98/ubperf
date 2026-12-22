@@ -2,8 +2,8 @@
 
 import re
 
-from .metrics import analyze
-from .topology import validate
+from ubperf.analysis.metrics import analyze
+from ubperf.topology.inventory import validate
 
 
 def paired(rows, src, dst, size):

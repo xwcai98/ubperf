@@ -1,6 +1,6 @@
 # A5-08 实测记录
 
-[README](README.md) · [测量口径](docs/reference.md) · [端口标定](docs/topology.md)
+[README](../README.md) · [指标说明](metrics.md) · [端口标定](topology.md)
 
 | 项目 | 配置 |
 |---|---|
@@ -8,20 +8,28 @@
 | 软件 | Host 驱动 25.6.rc3.1，CANN 9.2.0，Python 3.11.6 |
 | 早期采集范围 | 18 个 Host UB 端口、144 个 NPU UB 端口、4 个 NVMe 控制器、16 个 SLLC 监测点 |
 
+## 主要结果
+
+- [端口配对](#端口配对)覆盖 28 对卡间连接和 8 对 Host 与 NPU 的连接。每对都用 512 MiB 和 1 GiB 两档传输校验过。
+- [卡间拷贝复测](#d2d-拷贝复测)中，异步拷贝在七组端口上分流。同步拷贝时，CPU 1 的两个端口分别接收和发送约 2.1 GiB。两次实验都通过了目标缓冲区校验。
+- [采集开销](#采集开销)随读取方式和采集范围变化。全量读取时，命令行后端和 DCMI 的快照跨度中位数分别为 9.45 秒和 1.02 秒。仅采两个已标定端口时，DCMI 的中位数为 49.3 毫秒。
+
+以下结果来自上表中的机器。换用其他驱动、固件或负载时，端口分布和采集耗时都可能变化。
+
 ## AIV 传输
 
-[双目标写入报告](examples/report.html)
+[双目标写入报告](../examples/report.html)
 
 NPU 0 的向量核（AIV）发起传输，每个方向执行 8 次，每次 128 MiB。表中单位为 MiB。TX、RX 取自 NPU 0 的目标端口，双目标写入时合计两个端口。
 
 | 场景与原始记录 | 应用数据 | NPU 0 TX | NPU 0 RX | 双向合计 |
 |---|---:|---:|---:|---:|
-| [读取 Host DRAM](tests/fixtures/aiv/host-read.json) | 1024 | 80 | 1080 | 1160 |
-| [写入 Host DRAM](tests/fixtures/aiv/host-write.json) | 1024 | 1120 | 40 | 1160 |
-| [同时读写 Host](tests/fixtures/aiv/duplex.json) | 2048 | 1200 | 1120 | 2320 |
-| [读取 NPU 1 HBM](tests/fixtures/aiv/peer-read.json) | 1024 | 80 | 1080 | 1160 |
-| [写入 NPU 1 HBM](tests/fixtures/aiv/peer-write.json) | 1024 | 1120 | 40 | 1160 |
-| [写入 NPU 1、2](tests/fixtures/aiv/fanout.json) | 1024 | 1120 | 40 | 1160 |
+| [读取 Host DRAM](../examples/data/aiv/host-read.json) | 1024 | 80 | 1080 | 1160 |
+| [写入 Host DRAM](../examples/data/aiv/host-write.json) | 1024 | 1120 | 40 | 1160 |
+| [同时读写 Host](../examples/data/aiv/duplex.json) | 2048 | 1200 | 1120 | 2320 |
+| [读取 NPU 1 HBM](../examples/data/aiv/peer-read.json) | 1024 | 80 | 1080 | 1160 |
+| [写入 NPU 1 HBM](../examples/data/aiv/peer-write.json) | 1024 | 1120 | 40 | 1160 |
+| [写入 NPU 1、2](../examples/data/aiv/fanout.json) | 1024 | 1120 | 40 | 1160 |
 
 - 单向使用 64 个 AIV。双向使用两组各 32 个 AIV，每组传输 1 GiB。双目标写入时每卡接收 512 MiB。
 - Host 场景中，负载绑定 CPU 288–383。Host 芯片 1 / Die 1 / P6 与 NPU 0 / UB1 / P0 的收发增量一致。卡间写入 NPU 1、2 分别使用 NPU 0 / UB1 的 P7、P6。
@@ -34,7 +42,7 @@ NPU 0 的向量核（AIV）发起传输，每个方向执行 8 次，每次 128 
 
 ## 端口配对
 
-[标定库](tests/fixtures/topology.json) · [探测样本](tests/fixtures/probe.json)
+[标定库](../examples/data/topology.json) · [探测样本](../examples/data/probe.json)
 
 2026-12-21 首测时 NPU 3 有其他作业。2026-12-22 补测 NPU 3 的 7 对卡间端口和 1 对 Host 端口。现已覆盖 `npu-smi` 显示的 28 对卡间连接及 8 对 Host–NPU 连接。每对均通过 512 MiB 和 1 GiB 两档校验。
 
@@ -48,7 +56,7 @@ NPU 0 的向量核（AIV）发起传输，每个方向执行 8 次，每次 128 
 
 ### Host 与 NPU
 
-[aclrtMemcpy 记录](tests/fixtures/duplex.json)
+[aclrtMemcpy 记录](../examples/data/duplex.json)
 
 预热后每窗同步拷贝 16 × 64 MiB，先后交替执行 H2D、D2H。四轮逐字节校验通过。此实验各方向分时运行，与上表双向并发实验分开统计。
 
@@ -63,13 +71,24 @@ NPU 0 的向量核（AIV）发起传输，每个方向执行 8 次，每次 128 
 
 ### 卡间写入
 
-[AIV P2P 记录](tests/fixtures/peer.json)
+[AIV P2P 记录](../examples/data/peer.json)
 
 NPU 1 发送 32 × 128 MiB。单目标写入 NPU 2 时，P5 发送和接收均为 4480 MiB。双目标均分给 NPU 2、3 时，P5 和 P6 各为 2240 MiB。两轮均校验接收缓冲区。
 
+### D2D 拷贝复测
+
+2026-12-22 在 NPU 0 → 1 上复测。每轮记录 18 个 Host 端口和 152 个 NPU 端口的前后快照，各次读取均保留起止时间。初始化和目标缓冲区逐字节校验在窗口外完成，两轮均通过。
+
+| 记录 | 负载 | 窗口（ms） | 最大快照跨度（ms） |
+|---|---|---:|---:|
+| [aclrtMemcpyAsync](../examples/data/d2d-async.json) | 128 MiB × 32 | 323.1 | 1317.6 |
+| [aclrtMemcpy](../examples/data/d2d-sync.json) | 128 MiB × 16 | 573.1 | 1376.3 |
+
+异步拷贝匹配到 1 组直连和 6 组疑似中转。同步拷贝时，CPU 1 / Die 1 的 P7 接收约 2115 MiB，P5 发送约 2110 MiB。同步调用跟踪中可见两个中间地址交替用于 2 MiB 分块读写。上述观测支持中转推断，无法确认逐跳路径或物理 DRAM 写入。两轮均启用调用跟踪，窗口时长包含跟踪开销。
+
 ### PCIe 与 SLLC
 
-[四源记录](tests/fixtures/interconnect.json)
+[四源记录](../examples/data/interconnect.json)
 
 4 个 NVMe 控制器共享 `hisi_pcie6_core2`。每盘 6 个事件触发分时复用，缩减到每盘 2 个事件后通过运行时间检查。
 
@@ -128,13 +147,14 @@ python3 -m unittest discover -s tests -v
 CHROMIUM_PATH=/path/to/chromium node tests/dashboard.cjs
 ```
 
-浏览器测试需要 Node.js 18+、`playwright-core` 和 Chromium。测试从 `tests/fixtures/` 读取数据，在临时目录生成报告。八卡矩阵布局测试使用扩展的模拟数据。
+浏览器测试需要 Node.js 18+、`playwright-core` 和 Chromium。测试从 `examples/data/` 读取数据，在临时目录生成报告。八卡矩阵布局测试使用扩展的模拟数据。
 
 核对采集与回放的一致性时，只选两端 UB。旧样本为 162 行，新清单为 170 行。
 
 ```bash
+mkdir -p samples reports
 sudo -v
-./dist/ubperf stat --source host,npu --duration 1 -o run.json --csv live.csv
-./dist/ubperf report run.json --csv replay.csv
-cmp live.csv replay.csv
+./dist/ubperf stat --source host,npu --duration 1 -o samples/run.json --csv reports/live.csv
+./dist/ubperf report samples/run.json --csv reports/replay.csv
+cmp reports/live.csv reports/replay.csv
 ```

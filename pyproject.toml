@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ubperf"
+version = "1.0.0"
+description = "Ascend UB port collection and offline traffic analysis"
+requires-python = ">=3.8"
+
+[project.scripts]
+ubperf = "ubperf.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ubperf", "ubperf.*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"ubperf.web" = ["*.html", "*.css", "*.js"]

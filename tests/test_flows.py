@@ -2,7 +2,7 @@
 
 import unittest
 
-from ubperf.flows import flow_groups
+from ubperf.analysis.flows import flow_groups
 
 
 def leg(a, b, size=2**24, status="calibrated"):

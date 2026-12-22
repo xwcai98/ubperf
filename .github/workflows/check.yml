@@ -14,12 +14,18 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests
+      - name: Check generated gallery
+        run: |
+          test "$(find examples -name '*.html')" = "examples/report.html"
+          test -z "$(find examples -name '*.json' ! -path 'examples/data/*')"
+          python examples/generate.py
+          git diff --exit-code --stat -- examples/report.html
       - run: |
           python build.py
-          dist/ubperf report tests/fixtures/aiv/fanout.json --topology tests/fixtures/topology.json --html /tmp/app.html
+          dist/ubperf report examples/data/aiv/fanout.json --topology examples/data/topology.json --html /tmp/app.html
           python -m pip install .
           cd /tmp
-          ubperf topology "$GITHUB_WORKSPACE/tests/fixtures/topology.json" --html installed.html
+          ubperf topology "$GITHUB_WORKSPACE/examples/data/topology.json" --html installed.html
           test -s installed.html
   browser:
     runs-on: ubuntu-22.04

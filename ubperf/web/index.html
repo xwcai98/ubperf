@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ubperf · 互连流量</title>
+  <style>
+__STYLE__
+  </style>
+  <header>
+    <div><strong>ubperf</strong><span>互连流量</span><span class="push">离线报告 · A5</span></div>
+  </header>
+  <main>
+    <div class="row">
+      <h1 id="title"></h1>
+      <div class="push" id="time"></div>
+    </div>
+    <div class="warn" id="alert" role="status"></div>
+    <nav id="modes">
+      <button data-mode="physical">物理拓扑</button>
+      <button data-mode="flow">流量拓扑</button>
+      <button data-mode="overview">传输概览</button>
+      <button data-mode="matrix">端口热力图</button>
+      <button data-mode="lanes">时间轴</button>
+      <button data-mode="compare">实验对比</button>
+      <select id="window" class="push" aria-label="当前窗口"></select>
+    </nav>
+    <section id="explore">
+      <div class="row">
+        <select id="metric" aria-label="方向"><option value="peak">双向取峰值</option><option value="tx">TX</option><option value="rx">RX</option></select>
+        <select id="pciEvent" aria-label="PCIe 事件"></select>
+        <select id="linkEvent" aria-label="SLLC 事件"></select>
+        <select id="reference" aria-label="对比窗口"></select>
+        <select id="scale" aria-label="色阶"><option value="sqrt">平方根色阶</option><option value="log">对数色阶</option></select>
+        <select id="units" aria-label="矩阵数值"><option value="rate">实际速率</option><option value="pct">相对源内峰值</option></select>
+        <select id="compareSort" aria-label="对比排序"><option value="change">变化幅度优先</option><option value="delta">分源按速率差</option><option value="port">按测点名称</option></select>
+        <small id="legend"></small>
+      </div>
+      <div id="visual"></div><small id="inspect" aria-live="polite"></small>
+    </section>
+
+    <details id="portDetails" open><summary>查看原始端口数据与协议统计</summary>
+    <details id="detailTrend"><summary>单端点趋势</summary>
+    <section id="history">
+      <div class="row">
+        <h2>窗口趋势</h2>
+        <select id="scope" aria-label="趋势端点"></select
+        ><small>UB 业务字节 / PMU 原始增量 · 点击切换窗口</small><span class="push tx">■ TX 发送</span
+        ><span class="rx">■ RX 接收</span>
+      </div>
+      <div id="timeline"></div>
+    </section>
+    </details>
+    <p id="payload" hidden></p>
+    <nav>
+      <button data-view="traffic">业务流量</button><button data-view="packets">包长与控制</button
+      ><button data-view="protocol">协议与错误</button>
+      <input id="filter" class="push" placeholder="筛选端口，例如 1:1:7" aria-label="端口筛选" />
+      <select id="sort" aria-label="排序">
+        <option value="peak">峰值方向优先</option>
+        <option value="tx">TX 优先</option>
+        <option value="rx">RX 优先</option>
+        <option value="name">按端口编号</option>
+      </select>
+    </nav>
+    <div id="panels"></div>
+    <footer>
+      TX 和 RX 从各自端口观察，Host 与 NPU
+      可能记录同一笔传输，请勿跨端相加。业务字节包含封装和填充。速率按每个端口的实际读取间隔计算，使用十进制单位。<br />
+      “—”
+      表示计数器不可用或分母为零。包长为业务字节除以业务包数。控制占比为控制字节除以业务与控制字节之和。协议列按
+      TX / RX 展示，不与业务包数相加。<span id="note"></span>
+    </footer>
+    </details>
+  </main>
+  <script id="trace" type="application/json">
+    __WINDOWS__
+  </script>
+  <script>
+__APP__
+  </script>
+</html>

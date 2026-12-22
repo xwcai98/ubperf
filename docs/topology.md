@@ -1,10 +1,22 @@
 # UB 端口标定
 
-[README](../README.md) · [命令与指标](reference.md)
+[README](../README.md) · [命令参考](reference.md)
 
 标定库保存本机经过传输验证的 UB 端口对。拓扑图按 Host 端口连接给 NPU 分组，无法确定唯一 CPU 的卡单独显示。连线不表示 NUMA 归属或中间转发路径。
 
 首次测试一种搬运方式时，采集两端全部 UB 端口。A5-08 上，NPU 0 通过 `aclrtMemcpy` 访问 Host 时使用 P7，AIV 使用 P6。用 `--pair` 限定到 P7 会漏掉 AIV 流量。
+
+## 哪些步骤会产生流量？
+
+```mermaid
+flowchart LR
+    A[发现设备] --> B[本机端口清单]
+    B --> C[运行两档探测负载]
+    C --> D[校验数据和两端计数]
+    D --> E[保存已标定端口对]
+```
+
+只有第 2 步会主动传输测试数据。已有本机标定库时可直接跳到[第 4 步](#4-跟踪已标定端口)。只想查看设备清单时，完成第 1 步即可。
 
 ## 1. 发现设备
 
@@ -12,12 +24,13 @@
 
 ```bash
 python3 build.py
+mkdir -p samples reports
 sudo -v
-./dist/ubperf topo discover -o topology.json
-./dist/ubperf topo show topology.json
+./dist/ubperf topo discover -o samples/topology.json
+./dist/ubperf topo show samples/topology.json
 ```
 
-`topology.json` 保存机器标识摘要、UB 端口清单、`npu-smi` 报告的设备级 UB 连接和 sysfs 中的 NVMe 上游路径。新建清单没有已标定端口对。
+`samples/topology.json` 保存机器标识摘要、UB 端口清单、`npu-smi` 报告的设备级 UB 连接和 sysfs 中的 NVMe 上游路径。新建清单没有已标定端口对。
 
 NPU 枚举从 U0 P0 开始。遇到无效端口（退出码 13 且提示端口无效）时跳过该位置。遇到参数越界（退出码 8 且提示越界）时结束该单元，若 P0 越界则结束该卡。其他查询错误会终止发现。此逻辑假定 UB 单元编号连续。清单中的 UP / DOWN 是发现时的状态。
 
@@ -33,8 +46,8 @@ export LD_LIBRARY_PATH="$CANN_ROOT/aarch64-linux/lib64:/usr/local/Ascend/driver/
 sh native/build.sh
 sh probes/build.sh "$CANN_ROOT/aarch64-linux"
 
-./dist/ubperf topo probe --npu 0,5 --program ./ubperf-probe \
-  --dcmi ./ubperf_dcmi.so --dir samples
+./dist/ubperf topo probe --inventory samples/topology.json --npu 0,5 --program ./ubperf-probe \
+  --dcmi ./ubperf_dcmi.so --dir samples/probe-01
 ```
 
 - `--kind both` 为默认值。Host 侧用同步 `aclrtMemcpy`，卡间用 AIV 写。可改为 `host` 或 `peer`。
@@ -46,9 +59,9 @@ sh probes/build.sh "$CANN_ROOT/aarch64-linux"
 ## 3. 生成标定库
 
 ```bash
-./dist/ubperf topo calibrate --inventory topology.json samples/*.json -o calibrated.json
-./dist/ubperf topo show calibrated.json
-./dist/ubperf topo show calibrated.json --html topology.html
+./dist/ubperf topo calibrate --inventory samples/topology.json samples/probe-01/*.json -o samples/calibrated.json
+./dist/ubperf topo show samples/calibrated.json
+./dist/ubperf topo show samples/calibrated.json --html reports/topology.html
 ```
 
 导入要求机器标识一致、至少两档有效载荷、校验通过且端口配对无冲突。每个窗口须满足以下条件。
@@ -60,18 +73,20 @@ sh probes/build.sh "$CANN_ROOT/aarch64-linux"
 | 唯一性 | 每轮恰好一对端口满足条件，且各轮配对一致 |
 | 比例稳定性 | 取 `(TX + RX) / (2 × 有效载荷)`，各轮最大值不超过最小值的 1.03 倍 |
 
-阈值适用于单路径负载。多路径分流或背景流量可能导致标定失败。补测时用已有标定库作为输入。
+阈值适用于单路径负载。多路径分流或背景流量可能导致标定失败。补测时将新样本写入 `samples/probe-02/`，再用已有标定库作为输入。
 
 ```bash
-./dist/ubperf topo calibrate --inventory calibrated.json more/*.json -o updated.json
+./dist/ubperf topo calibrate --inventory samples/calibrated.json samples/probe-02/*.json -o samples/updated.json
 ```
 
 ## 4. 跟踪已标定端口
 
+将 `./benchmark` 换成实际负载。没有编译 DCMI 适配器时去掉 `--dcmi ./ubperf_dcmi.so`。
+
 ```bash
-./dist/ubperf trace --topology calibrated.json --pair npu:0,npu:5 \
-  --dcmi ./ubperf_dcmi.so -o trace.json --html trace.html -- ./benchmark
-./dist/ubperf report trace.json --html replay.html
+./dist/ubperf trace --topology samples/calibrated.json --pair npu:0,npu:5 \
+  --dcmi ./ubperf_dcmi.so -o samples/trace.json --html reports/trace.html -- ./benchmark
+./dist/ubperf report samples/trace.json --html reports/replay.html
 ```
 
 记录内嵌标定库，支持异机回放。旧记录缺少机器标识时，手动指定 `--topology` 前需确认来源。示例文件已脱敏，仅供离线回放。换卡、改线、切换驱动或路由后应重新标定。

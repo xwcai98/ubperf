@@ -12,10 +12,12 @@ def build():
     target.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         pkg = Path(tmp) / "ubperf"
-        pkg.mkdir()
-        for src in (root / "ubperf").iterdir():
-            if src.suffix in (".py", ".html", ".js"):
-                shutil.copyfile(src, pkg / src.name)
+        source = root / "ubperf"
+        for src in source.rglob("*"):
+            if src.is_file() and src.suffix in {".py", ".html", ".css", ".js"}:
+                dest = pkg / src.relative_to(source)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dest)
         (Path(tmp) / "__main__.py").write_text(
             "from ubperf.cli import main\nraise SystemExit(main())\n"
         )

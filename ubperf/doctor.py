@@ -2,10 +2,12 @@
 
 import os
 
-from . import pmu
-from .backends import CaptureError, discover, npu_devices, read_port
-from .dcmi import DcmiReader
-from .model import Port
+from ubperf.collectors import pmu
+from ubperf.collectors.backends import discover, read_port
+from ubperf.collectors.commands import CaptureError
+from ubperf.collectors.dcmi import DcmiReader
+from ubperf.collectors.npu import npu_devices
+from ubperf.model import Port
 
 
 def check_source(side, adapter):

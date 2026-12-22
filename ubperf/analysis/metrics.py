@@ -2,9 +2,9 @@
 
 import re
 
-from .model import Port
-from .quality import timing
-from .pmu import EVENTS, NAMES
+from ubperf.analysis.quality import timing
+from ubperf.events import EVENTS, NAMES
+from ubperf.model import Port
 
 
 def _delta(start, end, key):

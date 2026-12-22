@@ -6,11 +6,11 @@ import select
 import subprocess
 from pathlib import Path
 
-from .backends import CaptureError, run
-from .calibration import calibrate
-from .output import raw
-from .session import Session
-from .topology import machine_key
+from ubperf.collectors.commands import CaptureError, run
+from ubperf.output import raw
+from ubperf.session import Session
+from ubperf.topology.calibration import calibrate
+from ubperf.topology.inventory import machine_key
 
 
 def wait_for(process, expected):

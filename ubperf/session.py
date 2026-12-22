@@ -6,10 +6,11 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import partial
 
-from . import pmu
-from .backends import Port, read_port
-from .scheduling import dispatch, endpoint_pairs, read_plan
-from .metrics import analyze
+from ubperf.analysis.metrics import analyze
+from ubperf.collectors import pmu
+from ubperf.collectors.backends import read_port
+from ubperf.collectors.scheduling import dispatch, endpoint_pairs, read_plan
+from ubperf.model import Port
 
 
 class Session:

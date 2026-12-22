@@ -1,6 +1,6 @@
 """Text summaries for both live and offline observations."""
 
-from .pmu import EVENTS
+from ubperf.events import EVENTS
 
 
 def size(n):

@@ -10,12 +10,11 @@ node_modules/
 
 # Generated reports and captures
 *.html
-!ubperf/dashboard.html
-!examples/report.html
+!ubperf/web/index.html
+!/examples/**/*.html
 *.csv
 /reports/
 /samples/
 /*.json
 /examples/*.png
 /examples/*.zip
-/examples/**/*.json

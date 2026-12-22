@@ -16,7 +16,7 @@ let mode = showOverview ? "overview" : canDraw ? "physical" : "matrix";
 if (mixed && windows.length > 1) mode = "lanes";
 if (
   hasFlows &&
-  (countsOnly(windows[0]) ||
+  (sceneMode(windows[0]) === "flow" ||
     (!mixed && !showOverview && windows[0].flows[0]?.routes.some((r) => r.length > 1)) ||
     location.hash === "#flow")
 )
@@ -242,7 +242,7 @@ function selectWindow(i) {
     overlay = true;
     showMesh = false;
     el("filter").value = "";
-    mode = countsOnly(windows[selected]) ? "flow" : canDraw ? "physical" : "matrix";
+    mode = sceneMode(windows[selected]);
   }
   if (baselines[el("reference").selectedIndex] === windows[selected] && previous !== selected)
     el("reference").selectedIndex = baselines.indexOf(windows[previous]);

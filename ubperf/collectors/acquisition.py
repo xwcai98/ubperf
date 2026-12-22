@@ -7,16 +7,17 @@ import sys
 from contextlib import nullcontext
 from pathlib import Path
 
-from . import pmu, topology
-from .backends import discover
-from .dcmi import DcmiReader
-from .metrics import analyze
-from .model import Port
-from .paths import attach
-from .session import Session
-from .scheduling import endpoint_pairs
-from .storage import raw, stream_trace
-from .terminal import terminal
+from ubperf import topology
+from ubperf.analysis.metrics import analyze
+from ubperf.analysis.paths import attach
+from ubperf.collectors import pmu
+from ubperf.collectors.backends import discover
+from ubperf.collectors.dcmi import DcmiReader
+from ubperf.collectors.scheduling import endpoint_pairs
+from ubperf.model import Port
+from ubperf.output.storage import raw, stream_trace
+from ubperf.output.terminal import terminal
+from ubperf.session import Session
 
 
 def ids(text):

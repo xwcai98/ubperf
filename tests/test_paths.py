@@ -2,17 +2,17 @@
 
 import json
 import unittest
-from pathlib import Path
 from unittest.mock import Mock, patch
 
+from tests.samples import FIXTURES
 from ubperf import topology
-from ubperf.backends import CaptureError, Port, ReadFailure, read_cumulative, read_port
-from ubperf.calibration import calibrate
-from ubperf.dcmi import DcmiReader
-from ubperf.metrics import analyze
-from ubperf.paths import attach, match
-
-FIXTURES = Path(__file__).resolve().parent / "fixtures"
+from ubperf.analysis.metrics import analyze
+from ubperf.analysis.paths import attach, match
+from ubperf.collectors.backends import read_cumulative, read_port
+from ubperf.collectors.commands import CaptureError, ReadFailure
+from ubperf.collectors.dcmi import DcmiReader
+from ubperf.model import Port
+from ubperf.topology.calibration import calibrate
 
 
 def point(name, tx, rx):
@@ -68,24 +68,26 @@ class Paths(unittest.TestCase):
 
     def test_retry_is_bounded_and_never_repeats_nl(self):
         err = ReadFailure("ubctl (exit 5)")
-        with patch("ubperf.backends.time.sleep"), patch("ubperf.backends.sys.stderr"):
+        with patch("ubperf.collectors.backends.time.sleep"), patch(
+            "ubperf.collectors.backends.sys.stderr"
+        ):
             query = Mock(side_effect=[err, dict(ok=1)])
             self.assertEqual(read_cumulative("port", query)["retries"], 1)
             query = Mock(side_effect=err)
             with self.assertRaises(CaptureError):
                 read_cumulative("port", query)
             self.assertEqual(query.call_count, 3)
-            with patch("ubperf.backends.run", side_effect=["ok", err]) as cmd, patch(
-                "ubperf.backends.counters", return_value={}
+            with patch("ubperf.collectors.backends.run", side_effect=["ok", err]) as cmd, patch(
+                "ubperf.collectors.backends.counters", return_value={}
             ):
                 with self.assertRaises(CaptureError):
                     read_port(Port.parse("host:1:1:7"), True)
                 self.assertEqual(cmd.call_count, 2)
 
     def test_dcmi_error_handling(self):
-        with patch("ubperf.dcmi.ctypes.CDLL") as cdll, patch("ubperf.backends.time.sleep"), patch(
-            "ubperf.backends.sys.stderr"
-        ):
+        with patch("ubperf.collectors.dcmi.ctypes.CDLL") as cdll, patch(
+            "ubperf.collectors.backends.time.sleep"
+        ), patch("ubperf.collectors.backends.sys.stderr"):
             lib = cdll.return_value
             lib.dcmiv2_init.return_value = 0
             lib.ubperf_read_v1.side_effect = [-8005, 0, -1]
