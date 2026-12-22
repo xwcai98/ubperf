@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from ubperf.model import Port
+from ubperf.topology.locality import locality, validate_locality
 
 SCHEMA = "ubperf/topology/1"
 
@@ -15,6 +16,51 @@ def machine_key():
     if not identity:
         raise ValueError("empty machine-id")
     return hashlib.sha256(("ubperf:" + identity).encode()).hexdigest()[:24]
+
+
+def device_topology(output):
+    """Read npu-smi device relationships independently of measured port pairs."""
+    columns = []
+    peers = set()
+    interfaces = {}
+    neighbors = {}
+    nic_peers = {}
+    for line in output.splitlines():
+        fields = line.split()
+        if not fields:
+            continue
+        name, *cells = fields
+        if re.fullmatch(r"NIC[0-9]+:", name):
+            interfaces[name[:-1]] = cells
+            continue
+        if not re.fullmatch(r"(?:NPU|NIC)[0-9]+", name):
+            continue
+        if cells and re.fullmatch(r"(?:NPU|NIC)[0-9]+|CPU", cells[0]):
+            columns = fields
+            for column in columns:
+                if re.fullmatch(r"NIC[0-9]+", column):
+                    neighbors.setdefault(column, set())
+            continue
+        for other, kind in zip(columns, cells):
+            if name in neighbors and other in neighbors and name != other:
+                nic_peers.setdefault(name, {})[other] = kind
+            if kind != "UB":
+                continue
+            if name.startswith("NPU") and other.startswith("NPU"):
+                a, b = int(name[3:]), int(other[3:])
+                if a < b:
+                    peers.add((a, b))
+            elif name.startswith("NPU") and other in neighbors:
+                neighbors[other].add(int(name[3:]))
+            elif name in neighbors and other.startswith("NPU"):
+                neighbors[name].add(int(other[3:]))
+    nics = {
+        nic: dict(interfaces=interfaces.get(nic, []), ub_npus=sorted(ids))
+        for nic, ids in neighbors.items()
+    }
+    for nic, relations in nic_peers.items():
+        nics[nic]["peers"] = relations
+    return [list(pair) for pair in sorted(peers)], nics
 
 
 def inventory():
@@ -31,17 +77,16 @@ def inventory():
         ]
         if route:
             routes[device.name] = route
-    # npu-smi confirms device-level reachability only.
-    peers = []
-    for line in run(["npu-smi", "info", "-t", "topo"]).splitlines():
-        tokens = line.split()
-        if tokens and re.fullmatch("NPU[0-9]+", tokens[0]):
-            src = int(tokens[0][3:])
-            peers.extend(
-                [src, dst] for dst, kind in enumerate(tokens[1:]) if src < dst and kind == "UB"
-            )
+    peers, nics = device_topology(run(["npu-smi", "info", "-t", "topo"]))
     return dict(
-        schema=SCHEMA, machine=machine_key(), ports=ports, nvme=routes, ub_pairs=peers, links=[]
+        schema=SCHEMA,
+        machine=machine_key(),
+        ports=ports,
+        nvme=routes,
+        ub_pairs=peers,
+        nics=nics,
+        numa=locality(nics),
+        links=[],
     )
 
 
@@ -65,9 +110,43 @@ def validate(data):
         for dev, route in routes.items()
     ):
         raise ValueError("invalid PCIe route")
-    if not isinstance(data.get("ub_pairs", []), list):
+    if not isinstance(data.get("ub_pairs", []), list) or any(
+        not isinstance(pair, list)
+        or len(pair) != 2
+        or any(type(i) is not int or i < 0 for i in pair)
+        or pair[0] == pair[1]
+        for pair in data.get("ub_pairs", [])
+    ):
         raise ValueError("invalid UB pair list")
     ports = {name: Port.parse(name) for name in data["ports"]}
+    nics = data.get("nics", {})
+    if not isinstance(nics, dict):
+        raise ValueError("invalid NIC inventory")
+    for name, nic in nics.items():
+        if (
+            not isinstance(name, str)
+            or not re.fullmatch(r"NIC[0-9]+", name)
+            or not isinstance(nic, dict)
+            or not isinstance(nic.get("interfaces"), list)
+            or any(
+                not isinstance(i, str) or not re.fullmatch(r"[a-zA-Z0-9_.:-]+", i)
+                for i in nic["interfaces"]
+            )
+            or not isinstance(nic.get("ub_npus"), list)
+            or any(type(i) is not int or i < 0 for i in nic["ub_npus"])
+            or len(set(nic["ub_npus"])) != len(nic["ub_npus"])
+        ):
+            raise ValueError("invalid NIC topology")
+        relations = nic.get("peers", {})
+        if not isinstance(relations, dict) or any(
+            other not in nics
+            or other == name
+            or not isinstance(kind, str)
+            or not re.fullmatch("[A-Za-z0-9_-]+", kind)
+            for other, kind in relations.items()
+        ):
+            raise ValueError("invalid NIC relationship")
+    validate_locality(data)
     seen = set()
     for link in data["links"]:
         if not isinstance(link, dict) or any(
@@ -94,8 +173,21 @@ def load(path, live=False):
 
 def show(data):
     print(
-        f"{len(data['ports'])} UB ports | {len(data.get('ub_pairs', []))} UB device pairs | {len(data['links'])} calibrated port pairs"
+        f"{len(data['ports'])} UB ports | {len(data.get('ub_pairs', []))} NPU pairs via UB | {len(data['links'])} calibrated port pairs"
     )
+    for name, nic in data.get("nics", {}).items():
+        peers = ", ".join(f"NPU{i}" for i in nic["ub_npus"])
+        print(f"{name} {' '.join(nic['interfaces'])} | UB: {peers or '-'}")
+        for interface, info in nic.get("details", {}).items():
+            node = info.get("numa", "-")
+            socket = data.get("numa", {}).get(str(node), {}).get("socket", "-")
+            print(
+                f"  {interface} {' '.join(info['net'])} {' '.join(info['states'])} | controller {info.get('controller', '-')} NUMA {node} CPU {socket}"
+            )
+        if nic.get("peers"):
+            print("  " + " ".join(f"{peer}={kind}" for peer, kind in nic["peers"].items()))
+    for node, info in data.get("numa", {}).items():
+        print(f"CPU {info['socket']} NUMA {node} | distances {info['distances']}")
     for device, route in data.get("nvme", {}).items():
         print(device, " <- ".join(reversed(route)))
     for link in data["links"]:

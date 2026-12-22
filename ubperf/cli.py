@@ -36,7 +36,7 @@ def topo_command(args):
         if not devices or not devices <= available:
             raise ValueError("unknown NPU in topology")
         reader = DcmiReader(args.dcmi) if args.dcmi else None
-        return sweep(data, args.program, devices, args.dir, reader, args.kind)
+        return sweep(data, args.program, devices, args.dir, reader, args.kind, missing=args.missing)
     if args.action == "discover" or (args.action == "show" and not args.inventory):
         data = topology.inventory()
     else:

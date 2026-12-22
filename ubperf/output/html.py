@@ -23,8 +23,13 @@ def html(path, windows, comparisons=(), topology=None):
         validate(topology)
         inventory = {
             "ports": topology["ports"],
+            "ub_pairs": topology.get("ub_pairs", []),
             "links": [{"a": link["a"], "b": link["b"]} for link in topology["links"]],
         }
+        if topology.get("numa"):
+            inventory["numa"] = topology["numa"]
+        if topology.get("nics"):
+            inventory["nics"] = topology["nics"]
     payload = {"windows": windows, "references": comparisons, "inventory": inventory}
     data = json.dumps(payload, allow_nan=False).replace("<", "\\u003c")
     save(path, lambda out: out.write(template.replace("__WINDOWS__", data)))

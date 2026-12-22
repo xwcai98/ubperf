@@ -1,13 +1,12 @@
 """Pair dispatch, partial selections and DCMI serialization contracts."""
 
 import io
-import json
 import threading
 import unittest
 from contextlib import redirect_stderr
-from pathlib import Path
 from unittest.mock import patch
 
+from tests.samples import example
 from ubperf import CaptureError, Port, Session
 from ubperf.arguments import parser
 from ubperf.collectors.acquisition import capture
@@ -72,9 +71,7 @@ class Scheduling(unittest.TestCase):
             self.assertTrue(set(serial.resources(p)).isdisjoint(serial.resources(Port.parse(B))))
 
     def test_linked_selection_and_shortcut_errors(self):
-        data = json.loads(
-            (Path(__file__).parent.parent / "examples/data/topology.json").read_text()
-        )
+        data = example("topology")
 
         def run(*options):
             args = parser().parse_args(["stat", "--duration", "0.001", *options])

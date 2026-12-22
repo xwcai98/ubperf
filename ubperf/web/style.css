@@ -316,3 +316,22 @@ footer {
     gap: 8px;
   }
 }
+
+.nicMatrix {margin:10px 0}
+.nicRow {
+  display:grid;
+  grid-template-columns:minmax(224px,auto) repeat(var(--cards),minmax(66px,1fr));
+  gap:4px;
+  margin:4px 0;
+  align-items:stretch;
+  font-size:13px;
+}
+.nicRow button,.nicRow span,.nicRow>b {padding:6px;text-align:center;border-radius:5px;font-size:13px}
+.nicRow button {white-space:nowrap;border-color:#dbe6ec}
+.nicRow span {background:#f3f6fa;color:#617385}
+.nicRow .reachable {background:#e3f5f3;color:#00665c;font-weight:600}
+.nicRow[data-active=true] .reachable,.nicRow .reachable.picked {background:#c7e6fb;color:#154b78}
+.nicRow button[aria-pressed=true] {color:white;background:#165a90}
+.locality {margin:12px 0}
+.locality .nearby>* {background:#e3f1ff;color:#0a508d}
+.locality table {width:100%;white-space:nowrap}

@@ -4,25 +4,10 @@ import re
 
 from ubperf.analysis.metrics import analyze
 from ubperf.topology.inventory import validate
+from ubperf.topology.matching import paired
 
-
-def paired(rows, src, dst, size):
-    # Other jobs can dominate unrelated ports. Require a unique end-to-end match
-    # at the requested scale instead of selecting the two largest counters.
-    sources = [r for r in rows if r["port"].startswith(src + ":")]
-    targets = [r for r in rows if r["port"].startswith(dst + ":")]
-    matches = []
-    for a in sources:
-        tx = a["tx_business_bytes"]
-        if not size <= tx <= size * 1.5:
-            continue
-        for b in targets:
-            rx = b["rx_business_bytes"]
-            if size <= rx <= size * 1.5 and abs(tx - rx) <= 0.02 * max(tx, rx):
-                matches.append((a, b))
-    if len(matches) != 1:
-        raise ValueError(f"{src} -> {dst}: expected one payload match, got {len(matches)}")
-    return matches[0]
+# Each leg must scale with payload across independently measured windows.
+MAX_SCALE_RATIO = 1.03
 
 
 def calibrate(data, trace):
@@ -47,19 +32,21 @@ def calibrate(data, trace):
         or src == dst
     ):
         raise ValueError("invalid probe endpoints")
-    pairs = set()
-    ratios = []
+    rounds = []
     for window, size in zip(windows, sizes):
         if window["exit_code"]:
             raise ValueError("failed probe workload")
-        a, b = paired(window["rows"], src, dst, size)
-        tx, rx = a["tx_business_bytes"], b["rx_business_bytes"]
-        ratios.append((tx + rx) / (2 * size))
-        pairs.add((a["port"], b["port"]))
-    if len(pairs) != 1 or max(ratios) > min(ratios) * 1.03:
+        rounds.append(paired(window["rows"], src, dst, size))
+    if any(r.keys() != rounds[0].keys() for r in rounds):
         raise ValueError("unstable probe mapping or payload scaling")
-    a, b = pairs.pop()
     links = list(data["links"])
-    if not any({a, b} == {item["a"], item["b"]} for item in links):
-        links.append(dict(a=a, b=b, rounds=len(windows), payloads=sizes))
+    for a, b in sorted(rounds[0]):
+        ratios = [r[a, b] for r in rounds]
+        if max(ratios) > min(ratios) * MAX_SCALE_RATIO:
+            raise ValueError("unstable probe mapping or payload scaling")
+        if not any({a, b} == {item["a"], item["b"]} for item in links):
+            link = dict(a=a, b=b, rounds=len(windows), payloads=sizes)
+            if len(rounds[0]) == 2:
+                link["split"] = True
+            links.append(link)
     return validate(dict(data, links=links))

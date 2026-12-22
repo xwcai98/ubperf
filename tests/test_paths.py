@@ -1,10 +1,9 @@
 """Calibration, path evidence, targeted capture and retry contracts."""
 
-import json
 import unittest
 from unittest.mock import Mock, patch
 
-from tests.samples import FIXTURES
+from tests.samples import FIXTURES, example
 from ubperf import topology
 from ubperf.analysis.metrics import analyze
 from ubperf.analysis.paths import attach, match
@@ -21,7 +20,7 @@ def point(name, tx, rx):
 
 class Paths(unittest.TestCase):
     def setUp(self):
-        self.trace = json.loads((FIXTURES / "probe.json").read_text())
+        self.trace = example("probe")
         self.base = dict(topology.load(FIXTURES / "topology.json"), links=[])
 
     def test_unequal_port_numbers(self):

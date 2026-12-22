@@ -6,8 +6,8 @@ HOST = "host:1:1:7"
 NPU = "npu:0:0:0"
 
 
-def example():
-    return json.loads((FIXTURES / "duplex.json").read_text())
+def example(name="duplex"):
+    return json.loads((FIXTURES / f"{name}.json").read_text())
 
 
 def sample(n):

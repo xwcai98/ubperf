@@ -9,7 +9,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from tests.samples import FIXTURES
+from tests.samples import FIXTURES, example
 from ubperf import CaptureError, Port
 from ubperf.analysis.metrics import analyze
 from ubperf.analysis.paths import attach
@@ -53,7 +53,7 @@ class Workflow(unittest.TestCase):
             self.assertEqual(check.call_count, 2)
 
     def test_boundary_skew_and_gap_are_independent(self):
-        trace = json.loads((FIXTURES / "interconnect.json").read_text())
+        trace = example("interconnect")
         raw = trace["windows"][0]
         before = raw["before"]
         after = raw["after"]

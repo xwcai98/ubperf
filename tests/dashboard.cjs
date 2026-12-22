@@ -99,6 +99,52 @@ async function main() {
     const grid = JSON.parse(fs.readFileSync(mixed, "utf8"));
     grid.windows = grid.windows.slice(0, 1);
     const inventory = JSON.parse(fs.readFileSync(topology, "utf8"));
+    const pod = path.join(tmp, "pod.json");
+    const nics = {
+      NIC0: {
+        interfaces: ["hrn5_0", "hrn5_1"], ub_npus: [0, 1], peers: { NIC1: "NA" },
+        details: { hrn5_0: { net: ["ens0f0"], states: ["DOWN"], controller: 0, numa: 1 } },
+      },
+      NIC1: { interfaces: ["hrn5_2"], ub_npus: [1] },
+    };
+    const numa = { 0: { socket: 0, distances: [10,15] }, 1: { socket: 0, distances: [15,10] } };
+    fs.writeFileSync(pod, JSON.stringify({ ...inventory, links: [], nics, numa }));
+    for (const args of [
+      ["topology", pod],
+      ["report", "examples/data/aiv/fanout.json", "--topology", pod],
+    ]) {
+      await p.goto(generate("pod-" + args[0], ...args));
+      assert.equal(await p.locator("[data-nic]").count(), 2);
+      assert.equal(await p.locator(".nicMatrix .reachable").count(), 3);
+      assert.equal(await p.locator('.nic use[href="#nicIcon"]').count(), 2);
+      assert.equal(await p.locator(".nic-link").count(), 0);
+      await p.click('.nic[data-device="NIC0"]');
+      assert.equal(await p.locator(".nic-link").count(), 2);
+      assert.equal(await p.getAttribute('[data-nic="NIC0"]', "aria-pressed"), "true");
+      await p.press('.nic[data-device="NIC1"]', "Enter");
+      assert.equal(await p.locator(".nic-link").count(), 1);
+      assert.match(await p.textContent(".nic-link title"), /NPU 1 ↔ NIC1/);
+      assert.match(await p.innerText("#pinInfo"), /hrn5_2.*NPU 1/);
+      await p.click('[data-nic="NIC0"]');
+      assert.equal(await p.getAttribute('.nic[data-device="NIC0"]', "aria-pressed"), "true");
+      assert.match(await p.innerText("#pinInfo"), /hrn5_0 · hrn5_1.*NPU 0、NPU 1/);
+      assert.match(await p.innerText("#pinInfo"), /ens0f0 .*DOWN .*NUMA 1 .*CPU 0/);
+      assert.match(await p.innerText("#pinInfo"), /NIC1 未知/);
+      await p.click(".locality summary");
+      assert.match(await p.innerText(".locality tbody"), /CPU 0 .*NUMA 1/);
+      assert.equal(await p.locator("[data-pin]").count(), 0);
+      await p.click('.nicMatrix [data-device="npu:1"]');
+      assert.equal(await p.locator(".picked.reachable").count(), 2);
+      assert.equal(await p.locator(".nic-link").count(), 2);
+      await p.click('.hw[data-device="host:0"]');
+      assert.equal(await p.locator(".nic-link").count(), 0);
+      await p.click('.hw[data-device="npu:0"]');
+      assert.equal(await p.locator(".nic-link").count(), 1);
+      assert.equal(await p.locator(".peer-link").count(), 7);
+      assert.ok(await p.locator(".peer-device").count() > 0);
+      assert.doesNotMatch(await p.textContent("#visual svg"), /undefined|NaN/);
+      assert.equal(await p.locator("[data-pin]").count(), 19);
+    }
     for (const snapshot of [grid.windows[0].before, grid.windows[0].after]) {
       for (const port of Object.keys(inventory.ports)) {
         const [kind, , , number] = port.split(":");

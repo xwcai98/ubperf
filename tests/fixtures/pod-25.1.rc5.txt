@@ -1,0 +1,18 @@
+	   NPU0       NPU1       NPU2       NPU3       NPU4       NPU5       NPU6       NPU7       NIC0       NIC1       NIC2       NIC3       CPU Affinity
+NPU0       X          UB         UB         UB         UB         UB         UB         UB         UB         UB         UB         UB         288-383
+NPU1       UB         X          UB         UB         UB         UB         UB         UB         UB         UB         UB         UB         288-383
+NPU2       UB         UB         X          UB         UB         UB         UB         UB         UB         UB         UB         UB         96-191
+NPU3       UB         UB         UB         X          UB         UB         UB         UB         UB         UB         UB         UB         96-191
+NPU4       UB         UB         UB         UB         X          UB         UB         UB         UB         UB         UB         UB         96-191
+NPU5       UB         UB         UB         UB         UB         X          UB         UB         UB         UB         UB         UB         96-191
+NPU6       UB         UB         UB         UB         UB         UB         X          UB         UB         UB         UB         UB         288-383
+NPU7       UB         UB         UB         UB         UB         UB         UB         X          UB         UB         UB         UB         288-383
+NIC0       UB         UB         UB         UB         UB         UB         UB         UB         X          NA         NA         NA
+NIC1       UB         UB         UB         UB         UB         UB         UB         UB         NA         X          NA         NA
+NIC2       UB         UB         UB         UB         UB         UB         UB         UB         NA         NA         X          NA
+NIC3       UB         UB         UB         UB         UB         UB         UB         UB         NA         NA         NA         X
+
+NIC0: hrn5_0 hrn5_1
+NIC1: hrn5_2 hrn5_3
+NIC2: hrn5_4 hrn5_5
+NIC3: hrn5_6 hrn5_7

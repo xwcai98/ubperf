@@ -39,6 +39,7 @@ def parser():
     probe.add_argument("--kind", choices=("host", "peer", "both"), default="both")
     probe.add_argument("--dcmi")
     probe.add_argument("--dir", required=True)
+    probe.add_argument("--missing", action="store_true", help="skip calibrated device pairs")
     modes = {
         "list": "show the host inventory and NPU link states",
         "stat": "measure one command or a timed window",

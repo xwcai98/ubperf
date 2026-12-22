@@ -1,12 +1,12 @@
 """Raw perf contracts, descriptor lifetime and mixed trace replay."""
 
 import csv
-import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from tests.samples import example
 from ubperf import Session
 from ubperf.analysis.metrics import analyze
 from ubperf.cli import parser
@@ -17,8 +17,7 @@ from ubperf.output import export_csv
 
 class PMUTest(unittest.TestCase):
     def setUp(self):
-        path = Path(__file__).resolve().parent.parent / "examples/data/interconnect.json"
-        self.trace = json.loads(path.read_text())
+        self.trace = example("interconnect")
         self.name = "hisi_pcie6_core2@0000:a4:00.0"
 
     def test_mixed_csv(self):

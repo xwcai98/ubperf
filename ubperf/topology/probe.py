@@ -53,7 +53,17 @@ def trial(program, a, b, ports, reader):
     return session.trace
 
 
-def sweep(data, program, devices, folder, reader, kind):
+def uncalibrated(pairs, links):
+    """A Host probe (i, i) covers both paths of a split transfer."""
+    known = set()
+    for link in links:
+        side, src, *_ = link["a"].split(":")
+        dst = int(link["b"].split(":")[1])
+        known.add((dst, dst) if side == "host" else tuple(sorted((int(src), dst))))
+    return [pair for pair in pairs if pair not in known]
+
+
+def sweep(data, program, devices, folder, reader, kind, *, missing=False):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     pairs = list(itertools.combinations(sorted(devices), 2)) if kind != "host" else []
@@ -61,6 +71,9 @@ def sweep(data, program, devices, folder, reader, kind):
         pairs.extend((i, i) for i in sorted(devices))
     if not pairs:
         raise ValueError("select at least two NPUs for a peer probe")
+    if missing:
+        pairs = uncalibrated(pairs, data["links"])
+        print(f"{len(pairs)} probe(s) remaining")
     skipped = []
     for a, b in pairs:
         target = folder / f"probe-{a}-{b}.json"

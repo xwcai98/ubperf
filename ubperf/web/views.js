@@ -8,7 +8,7 @@ const showOverview =
   !separateRuns &&
   !mixed &&
   windows.every((w) => w.paths?.length && (w.probe_bytes || w.paths.length <= 2));
-const canDraw = staticTopology || (hasUB && !!inventory?.links?.length);
+const canDraw = staticTopology || (hasUB && (!!inventory?.links?.length || !!inventory?.ub_pairs?.length || !!Object.keys(inventory?.nics || {}).length));
 let focusDevice = null,
   showMesh = false,
   overlay = !staticTopology;
@@ -310,6 +310,14 @@ el("visual").onclick = (e) => {
     focusDevice = null;
     showMesh = false;
     renderViews();
+    return;
+  }
+  const nic = e.target.closest("[data-nic]");
+  if (nic) {
+    focusDevice = nic.dataset.nic;
+    showMesh = false;
+    renderViews();
+    el("visual").querySelector('[data-nic="' + focusDevice + '"]').focus({preventScroll:true});
     return;
   }
   const node = e.target.closest("[data-device]");

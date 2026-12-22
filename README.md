@@ -53,7 +53,7 @@ mkdir -p samples reports
 | [使用指南](docs/usage.md) | 监测运行中的任务、跟踪一次拷贝、导出 CSV、对比实验 |
 | [命令参考](docs/reference.md) | 数据源、端口选择、采样参数、权限和 Python API |
 | [指标说明](docs/metrics.md) | 端口计数与有效载荷的差别、速率计算、采样误差 |
-| [端口标定](docs/topology.md) | 发现设备、运行探测负载、生成本机标定库 |
+| [拓扑与端口标定](docs/topology.md) | 查看设备连接和网卡归属、标定 UB 端口、补测缺失的连接 |
 | [常见问题](docs/faq.md) | 排查权限错误、拓扑缺失和两端计数偏差 |
 | [实测记录](docs/validation.md) | A5 八卡环境下的传输实验与采集开销 |
 | [项目架构](docs/architecture.md) | 模块职责、数据流、打包和示例报告生成 |
