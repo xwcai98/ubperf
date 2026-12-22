@@ -108,8 +108,7 @@ function pciRoutes() {
     "</details>"
   );
 }
-function pairDetails() {
-  const flows = windows[selected].paths || [];
+function pairDetails(flows = windows[selected].paths || []) {
   if (!flows.length) return "";
   const labels = { candidate: "候选", calibrated: "已标定", mismatch: "两端计数偏差" };
   const issues = flows.filter((f) => f.status === "mismatch").length;
@@ -121,7 +120,7 @@ function pairDetails() {
   const rows = flows
     .map(
       (f) =>
-        `<tr class="${f.status}"><td>${link(f.source)}</td><td>${amount(f.tx)}</td><td>→</td><td>${link(f.target)}</td><td>${amount(f.rx)}</td><td>${fmt(f.skew_ms, 3)} ms</td><td>${fmt(f.error * 100, 2)}%</td><td>${labels[f.status]}</td></tr>`,
+        `<tr class="${f.status}"><td>${link(f.source)}</td><td>${amount(f.tx)}</td><td>→</td><td>${link(f.target)}</td><td>${amount(f.rx)}</td><td>${f.skew_ms == null ? "—" : fmt(f.skew_ms, 3) + " ms"}</td><td>${fmt(f.error * 100, 2)}%</td><td>${labels[f.status]}</td></tr>`,
     )
     .join("");
   return `<details class="pairs" ${issues ? "open" : ""}><summary>两端计数核对 · ${flows.length} 个方向${issues ? " · " + issues + " 个偏差超过 2%" : ""}</summary><div class="table"><table><thead><tr><th>发送端</th><th>TX</th><th></th><th>接收端</th><th>RX</th><th>边界时差</th><th>计数偏差</th><th>状态</th></tr></thead><tbody>${rows}</tbody></table></div><small>边界时差取两端起始和结束读数中点的最大时间差。计数偏差不能单独判定丢包。</small></details>`;

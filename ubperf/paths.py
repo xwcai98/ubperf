@@ -1,5 +1,6 @@
 """Match simultaneous endpoint deltas. Traffic alone cannot prove a physical hop."""
 
+from .flows import flow_groups
 from .quality import pair_skew_ms
 from .topology import validate
 
@@ -64,6 +65,7 @@ def attach(windows, topology=None):
     links = validate(topology)["links"] if topology is not None else []
     for w in windows:
         w["paths"] = match(w["rows"], links)
+        w["flows"] = flow_groups(w["paths"])
         w["calibrated_pairs"] = len(links)
         if topology and topology.get("nvme"):
             w["pci_routes"] = topology["nvme"]

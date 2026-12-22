@@ -334,6 +334,7 @@
     <div class="warn" id="alert" role="status"></div>
     <nav id="modes">
       <button data-mode="physical">物理拓扑</button>
+      <button data-mode="flow">流量拓扑</button>
       <button data-mode="overview">传输概览</button>
       <button data-mode="matrix">端口热力图</button>
       <button data-mode="lanes">时间轴</button>
@@ -397,7 +398,8 @@
     __PHYSICAL__
     const staticTopology = windows.length===0;
     if(staticTopology) windows.push({rows:[]});
-    const sides = [...new Set(windows[0].rows.map((r) => r.side))].sort();
+    const countsOnly = !staticTopology && windows.every(w=>w.span_ms==null) && windows.some(w=>w.flows?.length);
+    const sides = [...new Set(windows.flatMap(w=>w.rows.map(r=>r.side)))].sort();
     const fmt = (x, d = 0) =>
       x == null
         ? "—"
@@ -426,7 +428,7 @@
       }
     }
     function timeline() {
-      el("detailTrend").hidden = windows.length === 1;
+      el("detailTrend").hidden = countsOnly || windows.length === 1;
       if (!el("detailTrend").open) return;
       const [scope, family] = el("scope").value.split("/");
       const label = (x) => family ? fmt(x) : volume(x);
@@ -470,6 +472,7 @@
         </tbody></table></div></section>`;
     }
     function panel(side, rows) {
+      if(countsOnly) return `<table><thead><tr><th>端口</th><th>TX</th><th>RX</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.port}</td><td>${amount(r.tx_business_bytes)}</td><td>${amount(r.rx_business_bytes)}</td></tr>`).join("")}</tbody></table>`;
       if (isPMU(side)) return monitorPanel(side, rows);
       const score = (r) =>
         el("sort").value === "peak" ? Math.max(r.tx_Bps, r.rx_Bps) : r[el("sort").value + "_Bps"];
@@ -535,6 +538,10 @@
       el("title").textContent = "第 " + (selected+1)+" 次采集 · 共 "+windows.length+" 次";
       el("time").textContent =
         "窗口 " + fmt(w.duration, 4) + " s　最大快照跨度 " + fmt(w.span_ms, 1) + " ms";
+      if(countsOnly) {
+        el("time").textContent="负载 "+fmt(w.duration,4)+" s　历史计数 · 无端口读取时间戳";
+        document.querySelectorAll("[data-view],#sort,footer").forEach(x=>x.hidden=true);
+      }
       const annotated = w.rows.find((r) => r.payload_bytes);
       el("payload").hidden = !annotated;
       if (annotated)

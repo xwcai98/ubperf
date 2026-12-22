@@ -44,6 +44,16 @@ async function main() {
       assert.equal(await p.locator(".device-group").count(), 2);
       if (args[0] === "report") {
         assert.equal(await p.locator(".peer-link").count(), 2);
+        await p.click('[data-mode="flow"]');
+        assert.match(await p.innerText("#visual"), /疑似中转 0 组/);
+        for (const target of [1, 2]) {
+          await p.selectOption("#flowPair", "npu:0/npu:" + target);
+          assert.match(await p.textContent("#visual svg"), /TX 560 MiB/);
+        }
+        await p.click("#reverseFlow");
+        assert.equal(await p.inputValue("#flowPair"), "npu:2/npu:0");
+        await p.press('.hw[data-device="npu:2"]', "Enter");
+        assert.equal(await p.innerText("[data-mode].active"), "物理拓扑");
         await p.click("#overlay");
       }
       assert.equal(await p.locator(".peer-link").count(), 0);

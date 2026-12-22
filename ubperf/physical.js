@@ -1,3 +1,26 @@
+// Shared SVG symbols and endpoint labels for both topology views.
+const topologySymbols = (() => {
+  const device = (p) => p.split(":").slice(0, 2).join(":");
+  const name = (d) => (d.startsWith("host:") ? "CPU " : "NPU ") + d.split(":")[1];
+  const label = (p) => {
+    const [side, , unit, port] = p.split(":");
+    return (side === "host" ? "D" : "U") + unit + " · P" + port;
+  };
+  const svgText = (cx, y, text, size = 13, color = "#294660", weight = 500) =>
+    `<text x="${cx}" y="${y}" font-size="${size}" fill="${color}" font-weight="${weight}" text-anchor="middle">${text}</text>`;
+  const icons = `<defs>
+    <g id="cpuIcon" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round">
+     <rect x="-14" y="-14" width="28" height="28" rx="4"/><rect x="-8" y="-8" width="16" height="16" rx="2"/>
+     ${[0, 90, 180, 270].map((a) => '<path transform="rotate(' + a + ')" d="M-8 -18v4 M0 -18v4 M8 -18v4"/>').join("")}
+    </g>
+    <g id="npuIcon" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+     <rect x="-22" y="-14" width="44" height="27" rx="3"/><rect x="-8" y="-9" width="16" height="16" rx="2"/>
+     <path d="M-17 -8h5v6h-5z M-17 1h5v6h-5z M12 -8h5v6h-5z M12 1h5v6h-5z M-13 13v4h21v-4 M-8 13v4 M-3 13v4 M2 13v4"/>
+     <path d="M-4 -5h8v8h-8z" fill="currentColor"/>
+    </g></defs>`;
+  return { device, name, label, svgText, icons };
+})();
+
 // Device placement is schematic. A card number alone never establishes a port pair.
 function deviceLayout(chips, cards, pairs, device) {
   // Only a unique calibrated neighbor establishes a group.
@@ -46,12 +69,7 @@ function physicalView(topology, windowData, focus, showAll) {
       .map((r) => [r.port, r]),
   );
   const ports = [...new Set([...Object.keys(topology?.ports || {}), ...rows.keys()])];
-  const device = (p) => p.split(":").slice(0, 2).join(":");
-  const name = (d) => (d.startsWith("host:") ? "CPU " : "NPU ") + d.split(":")[1];
-  const label = (p) => {
-    const [side, , unit, port] = p.split(":");
-    return (side === "host" ? "D" : "U") + unit + " · P" + port;
-  };
+  const { device, name, label, svgText, icons } = topologySymbols;
   const natural = (a, b) => a.localeCompare(b, "en", { numeric: true });
   const devices = [...new Set(ports.map(device))].sort(natural);
   const chips = devices.filter((d) => d.startsWith("host:"));
@@ -102,18 +120,6 @@ function physicalView(topology, windowData, focus, showAll) {
           : n < 1048576
             ? (n / 1024).toFixed(1) + " KiB"
             : Number((n / 1048576).toFixed(2)) + " MiB";
-  const svgText = (cx, y, text, size = 13, color = "#294660", weight = 500) =>
-    `<text x="${cx}" y="${y}" font-size="${size}" fill="${color}" font-weight="${weight}" text-anchor="middle">${text}</text>`;
-  const icons = `<defs>
-    <g id="cpuIcon" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round">
-     <rect x="-14" y="-14" width="28" height="28" rx="4"/><rect x="-8" y="-8" width="16" height="16" rx="2"/>
-     ${[0, 90, 180, 270].map((a) => '<path transform="rotate(' + a + ')" d="M-8 -18v4 M0 -18v4 M8 -18v4"/>').join("")}
-    </g>
-    <g id="npuIcon" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
-     <rect x="-22" y="-14" width="44" height="27" rx="3"/><rect x="-8" y="-9" width="16" height="16" rx="2"/>
-     <path d="M-17 -8h5v6h-5z M-17 1h5v6h-5z M12 -8h5v6h-5z M12 1h5v6h-5z M-13 13v4h21v-4 M-8 13v4 M-3 13v4 M2 13v4"/>
-     <path d="M-4 -5h8v8h-8z" fill="currentColor"/>
-    </g></defs>`;
   function node(d) {
     const cpu = d.startsWith("host:"),
       cx = x.get(d),

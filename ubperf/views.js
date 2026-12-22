@@ -3,17 +3,27 @@ const order = ["pcie", "sllc", "host", "npu"].filter((side) => sides.includes(si
 const names = { pcie: "PCIe", sllc: "SLLC", host: "CPU UB", npu: "NPU UB" };
 const baselines = [];
 const mixed = hasUB && sides.some(isPMU);
+const hasFlows = !!inventory?.links?.length && windows.some((w) => w.flows?.length);
 const showOverview =
-  !mixed && windows.every((w) => w.paths?.length && (w.probe_bytes || w.paths.length <= 2));
+  !countsOnly &&
+  !mixed &&
+  windows.every((w) => w.paths?.length && (w.probe_bytes || w.paths.length <= 2));
 const canDraw = staticTopology || (hasUB && !!inventory?.links?.length);
 let focusDevice = null,
   showMesh = false,
   overlay = !staticTopology;
 let mode = showOverview ? "overview" : canDraw ? "physical" : "matrix";
 if (mixed && windows.length > 1) mode = "lanes";
+if (
+  hasFlows &&
+  (countsOnly ||
+    (!mixed && !showOverview && windows[0].flows[0]?.routes.some((r) => r.length > 1)) ||
+    location.hash === "#flow")
+)
+  mode = "flow";
 if (canDraw && location.hash === "#physical") mode = "physical";
-if (!staticTopology && location.hash === "#matrix") mode = "matrix";
-if (windows.length > 1 && location.hash === "#lanes") mode = "lanes";
+if (!countsOnly && !staticTopology && location.hash === "#matrix") mode = "matrix";
+if (!countsOnly && windows.length > 1 && location.hash === "#lanes") mode = "lanes";
 function wiring() {
   el("inspect").textContent =
     "D = CPU Die，U = NPU UB 单元，P = 端口。灰线为已标定关联，未标定端口不补线。连线不表示中间跳数。";
@@ -29,14 +39,17 @@ function wiring() {
     ? `<small>本窗口采集 ${count} 个 UB 端口 · 未采集端口仅显示连接关系</small>`
     : "";
   return (
-    `<button id="overlay" aria-pressed="${overlay}">${overlay ? "流量拓扑 · 隐藏流量" : "物理拓扑 · 叠加本次流量"}</button>` +
+    `<button id="overlay" aria-pressed="${overlay}">${overlay ? "隐藏流量" : "叠加本次流量"}</button>` +
     coverage +
     view
   );
 }
 windows.forEach((w, i) =>
   el("window").add(
-    new Option("第 " + (i + 1) + " 次" + (w.probe_bytes ? " · " + amount(w.probe_bytes) : ""), i),
+    new Option(
+      w.caption || "第 " + (i + 1) + " 次" + (w.probe_bytes ? " · " + amount(w.probe_bytes) : ""),
+      i,
+    ),
   ),
 );
 for (const source of [...references, { name: "本次", windows }]) {
@@ -171,7 +184,7 @@ function compare(rows) {
 // Draw only observed UB endpoints. PCI ancestry stays separate from transfer attribution.
 // Keep application payload separate from the two counters observing one transfer.
 function renderViews() {
-  const simple = mode === "overview" || mode === "physical";
+  const simple = mode === "flow" || mode === "overview" || mode === "physical";
   el("explore").classList.toggle("simple", simple);
   el("portDetails").open = false;
   el("window").value = selected;
@@ -185,6 +198,8 @@ function renderViews() {
   for (const b of document.querySelectorAll("[data-mode]")) {
     const v = b.dataset.mode;
     b.hidden =
+      (v === "flow" && !hasFlows) ||
+      (countsOnly && !["physical", "flow"].includes(v)) ||
       (v === "physical" && !canDraw) ||
       (v === "overview" && !showOverview) ||
       (v === "lanes" && windows.length < 2) ||
@@ -204,6 +219,7 @@ function renderViews() {
     frame.innerHTML =
       {
         physical: wiring,
+        flow: flowView,
         overview,
         lanes,
         matrix: heatmap,
@@ -233,13 +249,23 @@ function selectWindow(i) {
   }
 }
 el("window").onchange = (e) => selectWindow(e.target.value);
+window.addEventListener("hashchange", () => {
+  const next = location.hash.slice(1);
+  const tab = [...document.querySelectorAll("[data-mode]")].find(
+    (b) => b.dataset.mode === next && !b.hidden,
+  );
+  if (tab) tab.click();
+});
 el("modes").onclick = (e) => {
   if (e.target.dataset.mode) {
     mode = e.target.dataset.mode;
     renderViews();
   }
 };
-el("explore").onchange = renderViews;
+el("explore").onchange = (e) => {
+  if (e.target.id === "flowPair") chosenFlow = e.target.value;
+  renderViews();
+};
 el("visual").onmouseover = (e) => {
   const button = e.target.closest("button[title]");
   if (button) el("inspect").textContent = button.title;
@@ -248,14 +274,18 @@ el("visual").onkeydown = (e) => {
   const target = e.target.closest("[data-device]");
   if (target && (e.key === "Enter" || e.key === " ")) {
     e.preventDefault();
-    focusDevice = target.dataset.device;
-    renderViews();
+    target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     el("visual")
       .querySelector('[data-device="' + focusDevice + '"]')
       .focus();
   }
 };
 el("visual").onclick = (e) => {
+  if (e.target.dataset.reverse) {
+    chosenFlow = e.target.dataset.reverse;
+    renderViews();
+    return;
+  }
   if (e.target.id === "overlay") {
     overlay = !overlay;
     focusDevice = null;
@@ -266,6 +296,10 @@ el("visual").onclick = (e) => {
   const node = e.target.closest("[data-device]");
   if (node || e.target.id === "mesh") {
     if (node) {
+      if (mode === "flow") {
+        mode = "physical";
+        overlay = true;
+      }
       focusDevice = node.dataset.device;
       showMesh = false;
     } else showMesh = !showMesh;

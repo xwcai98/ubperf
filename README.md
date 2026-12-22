@@ -20,3 +20,5 @@ python3 build.py
 ## 离线查看
 
 下载 [report.html](examples/report.html) 后用浏览器打开。示例中，NPU 0 向 NPU 1 和 NPU 2 各写入 512 MiB。每条链路的发送计数为 560 MiB，包含应用数据以外的流量。
+
+物理拓扑显示设备和端口连接。流量拓扑按源设备和目标设备汇总收发量，点击设备可返回物理拓扑。

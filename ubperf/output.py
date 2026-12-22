@@ -38,7 +38,7 @@ def _asset(name):
 
 
 def html(path, windows, comparisons=(), topology=None):
-    scripts = ("heatmap.js", "transfer.js", "views.js")
+    scripts = ("heatmap.js", "transfer.js", "flow.js", "views.js")
     template = _asset("dashboard.html").replace("__VIEWS__", "\n".join(map(_asset, scripts)))
     template = template.replace("__PHYSICAL__", _asset("physical.js"))
     inventory = None
