@@ -307,6 +307,21 @@ async function main() {
     assert.equal(await p.inputValue("#flowPair"), "npu:0/host:1");
     assert.match(await p.innerText("#workload"), /UB1 P0.*UBMEM 2,097,152 包.*UB0 P0.*UBMEM 0 包/s);
     assert.match(await p.textContent("#visual svg"), /TX 1,120 MiB/);
+    for (const [index, route, rate, pair] of [
+      ["6", "Host → NPU 0", "18.51", "host:1/npu:0"],
+      ["7", "Host → NPU 0", "19.35", "host:1/npu:0"],
+      ["8", "NPU 0 → Host", "27.99", "npu:0/host:1"],
+      ["9", "NPU 0 → Host", "26.56", "npu:0/host:1"],
+    ]) {
+      await p.selectOption("#window", index);
+      const summary = await p.innerText("#workload");
+      assert(summary.includes(route) && summary.includes(rate + " GiB/s"), summary);
+      assert.equal(await p.inputValue("#flowPair"), pair);
+      assert.match(summary, /UB0 P0.*UB1 P0/s);
+      const dual = index === "7" || index === "9";
+      assert(summary.includes(dual ? "263.75 MiB" : "0 B"), summary);
+      assert((await p.innerText("#visual")).includes("已标定 " + (dual ? 2 : 1) + " 组"));
+    }
     await p.selectOption("#window", "0");
     assert.equal(await p.isVisible("#workload"), false);
     assert(await p.isVisible('[data-mode="flow"].active'));

@@ -45,6 +45,22 @@ def generate():
         aiv_write=dict(npu=0, date=trace["created"][:10]),
     )
     windows.append(window)
+    for op, action in (("read", "读"), ("write", "写")):
+        for mode, label in (("single", "单口"), ("dual", "双口")):
+            trace = json.loads((data / "urma" / f"{mode}-{op}.json").read_text(encoding="utf-8"))
+            (window,) = analyze(trace)
+            run = trace["urma"]
+            prefix = f"{op.upper()} {run['bytes']} bytes {run['aiv']} AIV "
+            result = run["result"]
+            if run["direction"] != op.upper() or not result.startswith(prefix) or not result.endswith(" GiB/s PASS"):
+                raise ValueError(f"invalid URMA result for {mode}-{op}")
+            ms, speed = result[len(prefix) : -len(" GiB/s PASS")].split(" ms ")
+            window.update(
+                caption=f"AIV URMA {action} Host · {label} · {run['aiv']} AIV",
+                scene="flow",
+                urma=dict(read=op == "read", size=run["bytes"], ms=float(ms), speed=float(speed)),
+            )
+            windows.append(window)
     attach(windows, topology)
     html(HERE / "report.html", windows, topology=topology)
 

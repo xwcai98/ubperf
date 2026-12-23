@@ -57,6 +57,8 @@ ubperf stat --npu 0 --duration 5 \
 
 选择 **NDS 异步读** 或 **NDS 异步写**，在流量拓扑中查看经过 Host 缓冲区的读写方向。切换到物理拓扑，可对照 Server 上 nvme3 的 PCIe 事件和 NPU 0 的 UB 端口流量。详见 [NDS 异步读写](docs/validation.md#nds-异步读写)。
 
+切换到 **AIV URMA 读 Host** 或 **AIV URMA 写 Host**，对比相同负载下的单口和双口流量。四个场景都使用 8 个 AIV，每次传输 512 MiB。详见[单口与双口对比](docs/validation.md#aiv-urma-单口与双口对比)。
+
 ## 文档
 
 | 主题 | 内容 |

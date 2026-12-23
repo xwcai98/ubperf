@@ -90,6 +90,21 @@ NPU 0 的向量核（AIV）发起传输，每个方向执行 8 次，每次 128 
 
 ![AIV 写入 Host 的端口计数和流量方向](images/host-write.png)
 
+### AIV URMA 单口与双口对比
+
+Server 上的 NPU 0 使用 8 个 AIV 读写 Host，每次传输 512 MiB。外部程序逐字节校验数据，ubperf 在传输前后读取 CPU 1 Die 1 的 P7、P6 和 NPU 0 的两个 P0。[原始记录](../examples/data/urma/)包含端口读取时间和程序计时。
+
+| 场景 | 应用吞吐（GiB/s） | NPU 0 UB0 P0（MiB） | NPU 0 UB1 P0（MiB） |
+|---|---:|---:|---:|
+| [单口读 Host](../examples/report.html#scene-7) | 18.51 | 527.59 | 0 |
+| [双口读 Host](../examples/report.html#scene-8) | 19.35 | 263.89 | 263.75 |
+| [单口写 Host](../examples/report.html#scene-9) | 27.99 | 528.45 | 0 |
+| [双口写 Host](../examples/report.html#scene-10) | 26.56 | 264.77 | 263.75 |
+
+读 Host 看 NPU RX，写 Host 看 NPU TX。UB0 P0 对应 CPU 的 P7，UB1 P0 对应 P6。双口时两条链路各承担约一半流量。每种配置只测了一次，无法据此判断双口能否稳定提高吞吐。
+
+应用吞吐按程序提交内核到流同步完成的时间计算。端口计数包含协议开销和同期其他流量。Host 端只采集了链路计数，图中协议栏显示“未采集”。NPU 端记录到了 URMA CTPH 报文。
+
 ## NDS 异步读写
 
 [实测记录](../examples/data/nds.json) · [示例报告](../examples/report.html)

@@ -157,7 +157,7 @@ function panel(side, rows) {
 __VIEWS__
 function showWorkload(w) {
   const box = el("workload"), n = w.nds;
-  box.hidden = !n && !w.aiv_write;
+  box.hidden = !n && !w.aiv_write && !w.urma;
   box.replaceChildren();
   function item(label, value, note) {
     const part = document.createElement("div");
@@ -167,6 +167,19 @@ function showWorkload(w) {
       part.append(line);
     }
     box.append(part);
+  }
+  if (w.urma) {
+    const {read, size, ms, speed} = w.urma;
+    const dir = read ? "rx" : "tx";
+    item(read ? "Host → NPU 0" : "NPU 0 → Host", amount(size) + " · " + fmt(speed, 2) + " GiB/s",
+      "应用计时 " + fmt(ms, 3) + " ms · 校验通过");
+    for (const unit of [0, 1]) {
+      const row = w.rows.find(r => r.port === "npu:0:" + unit + ":0");
+      if (!row) continue;
+      item("NPU 0 · UB" + unit + " P0 · " + dir.toUpperCase(), amount(row[dir + "_business_bytes"]),
+        "URMA CTPH " + fmt(row[dir + "_ctph"], 0) + " 包");
+    }
+    return;
   }
   if (w.aiv_write) {
     const {npu, date} = w.aiv_write;
