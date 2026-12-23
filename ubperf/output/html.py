@@ -11,7 +11,7 @@ def _asset(name):
 
 
 def html(path, windows, comparisons=(), topology=None):
-    scripts = ("heatmap.js", "transfer.js", "flow.js", "views.js")
+    scripts = ("heatmap.js", "transfer.js", "flow.js", "distribution.js", "views.js")
     template = _asset("index.html").replace("__STYLE__", _asset("style.css"))
     template = template.replace("__APP__", _asset("app.js"))
     template = template.replace("__VIEWS__", "\n".join(map(_asset, scripts)))

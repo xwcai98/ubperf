@@ -20,6 +20,7 @@ __STYLE__
       <button data-mode="physical">物理拓扑</button>
       <button data-mode="flow">流量拓扑</button>
       <button data-mode="overview">传输概览</button>
+      <button data-mode="distribution">端口分流</button>
       <button data-mode="matrix">端口热力图</button>
       <button data-mode="lanes">时间轴</button>
       <button data-mode="compare">实验对比</button>
@@ -27,6 +28,8 @@ __STYLE__
     </nav>
     <section id="explore">
       <div class="row">
+        <select id="shareDevice" aria-label="分流设备" hidden></select>
+        <select id="shareDirection" aria-label="分流方向" hidden><option value="peak">自动选择方向</option><option value="tx">TX</option><option value="rx">RX</option></select>
         <select id="metric" aria-label="方向"><option value="peak">双向取峰值</option><option value="tx">TX</option><option value="rx">RX</option></select>
         <select id="pciEvent" aria-label="PCIe 事件"></select>
         <select id="linkEvent" aria-label="SLLC 事件"></select>

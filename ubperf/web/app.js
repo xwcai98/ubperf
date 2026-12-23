@@ -157,7 +157,8 @@ function panel(side, rows) {
 __VIEWS__
 function showWorkload(w) {
   const box = el("workload"), n = w.nds;
-  box.hidden = !n && !w.aiv_write && !w.urma;
+  const job = w.workload;
+  box.hidden = !n && !job?.label;
   box.replaceChildren();
   function item(label, value, note) {
     const part = document.createElement("div");
@@ -168,40 +169,29 @@ function showWorkload(w) {
     }
     box.append(part);
   }
-  if (w.urma) {
-    const {read, size, ms, speed} = w.urma;
-    const dir = read ? "rx" : "tx";
-    item(read ? "Host → NPU 0" : "NPU 0 → Host", amount(size) + " · " + fmt(speed, 2) + " GiB/s",
-      "应用计时 " + fmt(ms, 3) + " ms · 校验通过");
-    for (const unit of [0, 1]) {
-      const row = w.rows.find(r => r.port === "npu:0:" + unit + ":0");
-      if (!row) continue;
-      item("NPU 0 · UB" + unit + " P0 · " + dir.toUpperCase(), amount(row[dir + "_business_bytes"]),
-        "URMA CTPH " + fmt(row[dir + "_ctph"], 0) + " 包");
+  if (!n) {
+    if (!job?.label) return;
+    const dir = job.direction;
+    item(job.label, amount(job.bytes) + (job.elapsed_ms ? " · " + throughput(job) : ""),
+      job.elapsed_ms ? "应用计时 " + fmt(job.elapsed_ms, 3) + " ms" : "未提供应用计时");
+    const ports = deviceRows(w, job.device);
+    if (ports.length > 2) ports.sort((a, b) => b[dir+"_business_bytes"] - a[dir+"_business_bytes"]);
+    for (const row of ports.slice(0, 2)) {
+      const [, , unit, port] = row.port.split(":");
+      const name = deviceLabel(job.device) + (row.side === "host" ? " · Die " : " · UB") + unit + " P" + port;
+      item(name + " · " + dir.toUpperCase(), amount(row[dir + "_business_bytes"]) + " · " + protocol(row, dir).label,
+        "UBMEM " + fmt(row[dir + "_mem"]) + " 包 · URMA CTPH " + fmt(row[dir + "_ctph"]) + " 包");
     }
     return;
   }
-  if (w.aiv_write) {
-    const {npu, date} = w.aiv_write;
-    item("Server · " + date + " 实测", "AIV 写入 Host · 1 GiB", "对照同一窗口内两个端口的发送计数");
-    for (const unit of [1, 0]) {
-      const r = w.rows.find(row => row.port === "npu:" + npu + ":" + unit + ":0");
-      if (!r) continue;
-      item("NPU " + npu + " · UB" + unit + " P0 · TX", amount(r.tx_business_bytes) + " · " + protocol(r, "tx").label,
-        "UBMEM " + fmt(r.tx_mem) + " 包 · URMA CTPH " + fmt(r.tx_ctph) + " 包");
-    }
-    return;
-  }
-  if (!n) return;
   const read = n.operation === "read";
   const target = inventory.nvme[n.nvme].at(-1);
   const pmu = w.rows.find(r => r.side === "pcie" && r.port.endsWith("@" + target));
   const event = read ? "rx_mwr_flux" : "tx_cpl_flux";
-  const throughput = n.total_bytes / 2 ** 30 * 1000 / n.total_ms;
   const npu = "NPU " + n.npu, host = "Host 缓冲区";
   const route = (read ? [n.nvme, host, npu] : [npu, host, n.nvme]).join(" → ");
   item("NDS · " + (read ? "冷读" : "写入"), route, read ? "读前已检查文件页缓存" : "计时不含 fdatasync，吞吐不代表落盘速度");
-  item("应用吞吐 · " + fmt(n.total_ms, 2) + " ms", fmt(throughput, 2) + " GiB/s",
+  item("应用吞吐 · " + fmt(n.total_ms, 2) + " ms", throughput(job),
     n.requests + " × " + amount(n.request_bytes) + " · 深度 " + n.depth + " · 校验通过");
   item(n.nvme + " · PCIe 事件", event + "  " + fmt(pmu?.[event], 0), "原始增量，不能折算为文件字节数");
 }

@@ -62,7 +62,7 @@ windows.forEach((w, i) =>
 );
 for (const source of [...references, { name: "本次", windows }]) {
   source.windows.forEach((w, i) => {
-    el("reference").add(new Option(source.name + " · #" + (i + 1), baselines.length));
+    el("reference").add(new Option(w.caption || source.name + " · #" + (i + 1), baselines.length));
     baselines.push(w);
   });
 }
@@ -185,7 +185,8 @@ function compare(rows) {
     );
   });
   return (
-    '<div class="table"><table><thead><tr><th>测点</th><th>A · 参考</th><th>B · 当前</th><th>速率差 B − A</th><th>变化</th></tr></thead><tbody>' +
+    shareView(ref) +
+    '<h2>测点速率对比</h2><div class="table"><table><thead><tr><th>测点</th><th>A · 参考</th><th>B · 当前</th><th>速率差 B − A</th><th>变化</th></tr></thead><tbody>' +
     lines.join("") +
     "</tbody></table></div>"
   );
@@ -200,7 +201,8 @@ function modeAvailable(view) {
     case "matrix": return !staticTopology && !countsOnly(w);
     case "overview": return showOverview;
     case "lanes": return !separateRuns && windows.length > 1;
-    case "compare": return !separateRuns && baselines.length >= 2;
+    case "compare": return baselines.length >= 2;
+    case "distribution": return w.rows.some(r => !isPMU(r.side));
     default: return false;
   }
 }
@@ -212,12 +214,22 @@ function renderViews() {
   el("window").value = selected;
   el("window").hidden = windows.length === 1;
   el("reference").hidden = mode !== "compare";
+  if (mode === "compare") {
+    const options = el("reference");
+    baselines.forEach((win, i) => options.options[i].disabled = win === windows[selected]);
+    if (options.selectedOptions[0]?.disabled)
+      options.selectedIndex = baselines.findIndex(win => win !== windows[selected]);
+  }
   el("scale").hidden = mode !== "matrix";
   el("units").hidden = mode !== "matrix";
   el("compareSort").hidden = mode !== "compare";
-  el("metric").hidden = simple || mode === "lanes";
+  const shares = mode === "distribution" || (mode === "compare" && hasUB);
+  el("shareDevice").hidden = !shares;
+  el("shareDirection").hidden = mode !== "distribution";
+  el("metric").hidden = simple || mode === "lanes" || mode === "distribution";
+  el("metric").options[0].text = shares ? "分流自动选向 · 测点取峰值" : "双向取峰值";
   for (const [id, side] of [["pciEvent", "pcie"], ["linkEvent", "sllc"]])
-    el(id).hidden = simple || !windows[selected].rows.some(r => r.side === side);
+    el(id).hidden = simple || mode === "distribution" || !windows[selected].rows.some(r => r.side === side);
   for (const b of document.querySelectorAll("[data-mode]")) {
     const v = b.dataset.mode;
     b.hidden = !modeAvailable(v);
@@ -239,6 +251,7 @@ function renderViews() {
         overview,
         lanes,
         matrix: heatmap,
+        distribution: sharePanel,
         compare,
       }[mode](windows[selected].rows) +
       (mode === "overview" ||

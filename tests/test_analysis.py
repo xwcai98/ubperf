@@ -8,6 +8,30 @@ from ubperf.analysis.metrics import analyze
 
 
 class Windows(unittest.TestCase):
+    def test_workload_is_per_window_and_timing_is_optional(self):
+        trace = example("urma/dual-read")
+        raw = trace["windows"][0]
+        self.assertEqual(analyze(trace)[0]["workload"]["elapsed_ms"], 25.841)
+        del raw["workload"]["elapsed_ms"]
+        trace["windows"].append({k: v for k, v in raw.items() if k != "workload"})
+        first, second = analyze(trace)
+        self.assertIsNone(first["workload"]["elapsed_ms"])
+        self.assertNotIn("workload", second)
+
+    def test_reject_invalid_application_measurements(self):
+        trace = example("urma/single-write")
+        raw = trace["windows"][0]
+        for field, value in (
+            ("bytes", True), ("bytes", 0), ("device", "npu:4"), ("direction", "both"),
+            ("elapsed_ms", -1), ("elapsed_ms", float("inf")), ("elapsed_ms", float("nan")),
+        ):
+            with self.subTest(field=field, value=value), patch.dict(raw["workload"], {field: value}):
+                with self.assertRaises(ValueError):
+                    analyze(trace)
+        raw["exit_code"] = 1
+        with self.assertRaises(ValueError):
+            analyze(trace)
+
     def test_concurrent_sides_and_barriers(self):
         barrier = threading.Barrier(2, timeout=3)
         events = []

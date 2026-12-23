@@ -58,7 +58,24 @@ ubperf report samples/series.json --html reports/series.html --csv reports/serie
 
 HTML 时间轴和 CSV 包含全部六个窗口，终端只显示最后一个。长时间运行时先保存 JSON，结束后再导出，采集进程只需保留最新窗口。
 
+## 查看端口分流
+
+打开[双口读 Host](../examples/report.html#scene-8)，选择「端口分流」。默认显示 NPU 0 的 RX。两个端口分别接收 263.89 MiB 和 263.75 MiB，合计 527.64 MiB。切换到 CPU 1 的 TX 可以核对发送量。收发两端记录的是同一批数据，不要相加。
+
+程序用 25.841 ms 读取 512 MiB，应用吞吐为 19.35 GiB/s。两个端口的读取间隔都超过 439 ms，速率合计只有 1.17 GiB/s。短时传输建议先看字节数和分流占比，再看程序计时。计算方法见[分流与带宽](metrics.md#分流与带宽)。
+
 ## 对比两次实验
+
+示例报告中，右上角选择当前场景 B，再打开「实验对比」选择参考场景 A。可对比单口与双口、URMA 与 UBMEM、D2D 同步与异步拷贝。若两次的端口范围或载荷不同，报告会提示差异。
+
+也可以用两份原始记录生成对比报告。
+
+```bash
+ubperf report examples/data/urma/dual-read.json \
+  --compare examples/data/urma/single-read.json --html reports/urma-compare.html
+```
+
+选择「实验对比」，左侧是单口，右侧是双口。两次读取的有效载荷均为 512 MiB，双口这次的应用吞吐比单口高 4.52%。这是一组单次记录，不能据此判断长期收益。
 
 以下示例使用随仓库提供的两次 AIV 写入记录，一次写入 NPU 1，另一次均分给 NPU 1 和 NPU 2。
 

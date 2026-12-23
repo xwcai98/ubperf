@@ -119,3 +119,21 @@ html("reports/run.html", session.report())
 ```
 
 用 `with session:` 包围自定义负载和设备同步。单个调用方可顺序复用同一会话。用 `session.baseline(2)` 增加基线。用 `Session(ports, reader=...)` 注入读取器。仅采 PMU 时可从 `ubperf` 导入 `discover_pmus`，使用 `Session([], monitors=discover_pmus("nvme0", "all"))`。
+
+## 为采样窗口添加负载信息
+
+外部程序可以在 `ubperf/1` 的每个窗口中写入可选的 `workload` 对象。下面的 Python 示例使用当前窗口对应的实测值。
+
+```python
+session.trace["windows"][-1]["workload"] = {
+    "label": "Host → NPU 0",
+    "device": "npu:0",
+    "direction": "rx",
+    "bytes": 536870912,
+    "elapsed_ms": 25.841,
+}
+```
+
+`device` 填已采集的 `npu:编号` 或 `host:编号`。`direction` 填该设备的 `tx` 或 `rx`。`bytes` 是本次传输的有效字节总数，须为正整数。`label` 和 `elapsed_ms` 可省略。计时须为正数，单位为毫秒。负载失败时请保留退出码，省略负载信息。
+
+回放时，只有选中匹配的设备和方向才会显示载荷与端口流量的差额。`--payload` 仍用于给单个端口指定载荷。

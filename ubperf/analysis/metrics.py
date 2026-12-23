@@ -3,6 +3,7 @@
 import re
 
 from ubperf.analysis.quality import timing
+from ubperf.analysis.workload import workload
 from ubperf.events import EVENTS, NAMES
 from ubperf.model import Port
 
@@ -207,6 +208,9 @@ def analyze(trace):
         if trace["schema"] != "ubperf/1" or not trace["windows"] or trace["flit_bytes"] != 20:
             raise ValueError("unsupported schema, flit size or empty trace")
         windows = [_window(w, 20) for w in trace["windows"]]
+        for raw, win in zip(trace["windows"], windows):
+            if "workload" in raw:
+                win["workload"] = workload(raw["workload"], win)
         ports = {row["port"] for row in windows[0]["rows"]}
         if any({r["port"] for r in w["rows"]} != ports for w in windows):
             raise ValueError("port set changed across windows")
