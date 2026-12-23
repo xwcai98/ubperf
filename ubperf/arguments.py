@@ -28,14 +28,14 @@ def parser():
     discover.add_argument("--refresh-from", help="refresh metadata while keeping calibrated links")
     discover.add_argument("-o", "--output", default="topology.json")
     show = commands.add_parser("show")
-    show.add_argument("inventory", nargs="?", default="topology.json")
+    show.add_argument("inventory", nargs="?", help="default: cached local topology")
     show.add_argument("--html", help="offline physical topology")
     calibration = commands.add_parser("calibrate")
     calibration.add_argument("probes", nargs="+")
-    calibration.add_argument("--inventory", default="topology.json")
+    calibration.add_argument("--inventory", help="default: cached local topology")
     calibration.add_argument("-o", "--output", default="calibrated.json")
     probe = commands.add_parser("probe", help="run external A5 workload on idle devices")
-    probe.add_argument("--inventory", default="topology.json")
+    probe.add_argument("--inventory", help="default: cached local topology")
     probe.add_argument("--program", required=True)
     probe.add_argument("--npu", required=True, help="explicit IDs or all")
     probe.add_argument("--kind", choices=("host", "peer", "both"), default="both")
@@ -48,7 +48,7 @@ def parser():
         "list": "show the host inventory and NPU link states",
         "stat": "measure one command or a timed window",
         "top": "watch live port activity",
-        "record": "record adjacent windows to JSON",
+        "record": "record adjacent windows or run -- COMMAND and save JSON + HTML",
         "report": "replay JSON offline",
     }
     for mode, description in modes.items():
@@ -117,11 +117,14 @@ def parser():
             "--host-nl", action="store_true", help="interval NL reads, may consume counters"
         )
         p.add_argument("--baseline", type=float, metavar="SECONDS", help="measure idle rates first")
-        p.add_argument("-o", "--output", help="save raw JSON (required for record)")
+        p.add_argument("-o", "--output", help="save raw JSON (required for continuous record)")
         p.add_argument("--duration", type=float, help="seconds, excluding initial snapshot")
-        if mode == "stat":
+        if mode in ("stat", "record"):
             p.add_argument("command", nargs=argparse.REMAINDER, help="-- program [args...]")
-        else:
-            p.add_argument("--interval", type=float, default=1, help="minimum wait in seconds")
+        if mode == "record":
+            p.add_argument("--phases", action="store_true", help="sample named C/C++ scopes")
+            p.add_argument("--repeat", type=int, help="run COMMAND N times within one window")
+        if mode != "stat":
+            p.add_argument("--interval", type=float, help="minimum wait in seconds (default 1)")
             p.add_argument("--count", type=int, help="maximum completed windows")
     return root

@@ -6,6 +6,8 @@ from .storage import save
 def export_csv(path, windows):
     def write(out):
         fields = dict.fromkeys(["window", "duration", "span_ms", "wide_span", "exit_code"])
+        if any("phase" in w for w in windows):
+            fields["phase"] = None
         for win in windows:
             for row in win["rows"]:
                 fields.update(row)
@@ -21,6 +23,8 @@ def export_csv(path, windows):
                     exit_code=win["exit_code"],
                     **row,
                 )
+                if "phase" in win:
+                    record["phase"] = win["phase"]
                 writer.writerow(record)
 
     save(path, write)

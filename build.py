@@ -24,6 +24,9 @@ def build():
         zipapp.create_archive(
             tmp, target=target, interpreter="/usr/bin/env python3", compressed=True
         )
+    headers = target.parent / "include"
+    headers.mkdir(exist_ok=True)
+    shutil.copyfile(root / "include/ubperf.h", headers / "ubperf.h")
     print(target)
 
 

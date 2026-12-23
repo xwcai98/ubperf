@@ -205,7 +205,7 @@ function draw() {
   }
   const w = windows[selected];
   showWorkload(w);
-  el("title").textContent = w.caption?.split(" · ")[0] || "第 " + (selected+1)+" 次采集 · 共 "+windows.length+" 次";
+  el("title").textContent = w.phase || w.caption?.split(" · ")[0] || "第 " + (selected+1)+" 次采集 · 共 "+windows.length+" 次";
   el("time").textContent =
     "窗口 " + fmt(w.duration, 4) + " s　最大快照跨度 " + fmt(w.span_ms, 1) + " ms";
   if (separateRuns) {

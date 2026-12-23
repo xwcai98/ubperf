@@ -65,11 +65,13 @@ def device_topology(output):
     return [list(pair) for pair in sorted(peers)], nics
 
 
-def inventory():
+def inventory(ports=None):
     from ubperf.collectors.backends import discover
     from ubperf.collectors.commands import run
 
-    ports = {str(p): state for p, state in discover().items()}
+    if ports is None:
+        ports = discover()
+    ports = {str(p): state for p, state in ports.items()}
     routes = {}
     for device in sorted(Path("/sys/class/nvme").glob("nvme[0-9]*")):
         route = [
@@ -190,6 +192,8 @@ def refresh(data):
     fresh = inventory()
     if fresh["machine"] != data["machine"] or fresh["ports"].keys() != data["ports"].keys():
         raise ValueError("host or UB ports changed; discover and calibrate again")
+    if fresh.get("ub_pairs", []) != data.get("ub_pairs", []):
+        raise ValueError("UB connections changed; discover and calibrate again")
     return validate({**data, **fresh, "links": data["links"]})
 
 

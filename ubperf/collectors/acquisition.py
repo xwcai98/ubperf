@@ -12,12 +12,16 @@ from ubperf.analysis.metrics import analyze
 from ubperf.analysis.paths import attach
 from ubperf.collectors import pmu
 from ubperf.collectors.backends import discover
+from ubperf.collectors.commands import CaptureError
 from ubperf.collectors.dcmi import DcmiReader
+from ubperf.collectors.phases import run_phases
 from ubperf.collectors.scheduling import endpoint_pairs
 from ubperf.model import Port
 from ubperf.output.storage import raw, stream_trace
 from ubperf.output.terminal import terminal
 from ubperf.session import Session
+from ubperf.topology.inventory import inventory as local_inventory
+from ubperf.topology import store
 
 
 def ids(text):
@@ -29,7 +33,7 @@ def ids(text):
     return values
 
 
-def select(args, mapping=None):
+def select(args, mapping=None, observed=None):
     if getattr(args, "target", None):
         if any((args.host, args.npu, args.unit, args.port, getattr(args, "all", False))):
             raise ValueError("--target cannot be combined with other selectors")
@@ -42,6 +46,8 @@ def select(args, mapping=None):
         inventory = discover(host, npu, filters["npu"], cache=True, refresh=args.refresh)
     else:
         inventory = {Port.parse(k): v for k, v in mapping["ports"].items()}
+    if observed is not None:
+        observed.update(inventory)
     selected = {
         p: status
         for p, status in inventory.items()
@@ -62,7 +68,7 @@ def select(args, mapping=None):
     return selected
 
 
-def sources(args, mapping=None):
+def sources(args, mapping=None, observed=None):
     requested = set(args.source.split(",")) if args.source is not None else set()
     kinds = {"host", "npu", "pcie", "sllc"}
     if requested - kinds:
@@ -88,7 +94,7 @@ def sources(args, mapping=None):
         if args.unit or args.port:
             raise ValueError("--unit/--port require a UB source")
         return {}, monitors
-    return select(args, mapping), monitors
+    return select(args, mapping, observed), monitors
 
 
 def record(session, args):
@@ -97,7 +103,7 @@ def record(session, args):
     sink = stream_trace(args.output, session.trace) if args.output else nullcontext()
     with sink as append:
         for window in session.intervals(
-            args.interval, count=args.count, duration=args.duration, retain=retain
+            args.interval or 1, count=args.count, duration=args.duration, retain=retain
         ):
             if append:
                 append(window)
@@ -110,7 +116,70 @@ def record(session, args):
                 sys.stdout.flush()
 
 
-def capture(args, annotation, mapping=None):
+def _legacy_calibration(args, ports=(), observed=None):
+    """Use only same-host calibration covering the requested endpoints."""
+    if not args.refresh:
+        for path in (Path("samples/calibrated.json"), Path("calibrated.json")):
+            if not path.is_file():
+                continue
+            outputs = (args.output, args.html, args.csv)
+            if any(Path(p).resolve() == path.resolve() for p in outputs if p):
+                raise ValueError(f"cannot overwrite calibration: {path}")
+            try:
+                data = topology.load(path, live=True)
+                if not data["links"]:
+                    raise ValueError("no calibrated pairs")
+                known = store.lookup(store.INVENTORY)
+                if known and not store.compatible(known, data):
+                    raise ValueError("hardware differs from the current inventory")
+                if not store.matches_ports(data, observed or {}, ports):
+                    raise ValueError("selected ports have changed")
+            except (OSError, ValueError, TypeError) as error:
+                print(f"Skipping {path}: {error}", file=sys.stderr)
+                continue
+            store.remember(data)
+            print(f"Topology: {path}", file=sys.stderr)
+            return data
+    return None
+
+
+def _snapshot(ports, refresh):
+    if not refresh:
+        cached = store.selected(ports)
+        if cached:
+            return cached
+    try:
+        data = topology.validate(local_inventory(ports))
+    except (CaptureError, OSError, ValueError, subprocess.TimeoutExpired) as error:
+        print(f"Device topology unavailable: {error}", file=sys.stderr)
+        return None
+    store.remember_selected(data)
+    return data
+
+
+def _auto_topology(args, ports, observed, quick, required):
+    if args.refresh or not ports:
+        return _snapshot(ports, True) if quick and ports else None
+    cached = store.lookup()
+    if not cached or not cached["links"]:
+        if quick or required:
+            cached = _legacy_calibration(args, ports, observed)
+        if not cached and quick:
+            known = store.lookup(store.INVENTORY)
+            if known and store.matches_ports(known, observed, ports):
+                return known
+            return _snapshot(ports, False)
+        if not cached:
+            return None
+    elif not store.matches_ports(cached, observed, ports):
+        print("UB ports changed. Run topo discover and recalibrate.", file=sys.stderr)
+        return _snapshot(ports, True) if quick else None
+    else:
+        print(f"Topology: {store.directory() / store.CALIBRATION}", file=sys.stderr)
+    return cached
+
+
+def _validate_capture(args):
     for field in ("duration", "interval", "baseline", "count"):
         value = getattr(args, field, None)
         if value is not None and not (math.isfinite(value) and value > 0):
@@ -124,15 +193,30 @@ def capture(args, annotation, mapping=None):
         raise ValueError("--duration and a command are mutually exclusive")
     if args.host_nl:
         print("Warning: Host NL reads may consume interval counters.", file=sys.stderr)
-    if args.linked and (not mapping or args.target or args.pair or args.all):
-        raise ValueError("--linked requires --topology and excludes --target, --pair and --all")
+    return cmd
+
+
+def _resolve_sources(args, mapping, quick):
+    if args.linked and (args.target or args.pair or args.all):
+        raise ValueError("--linked excludes --target, --pair and --all")
+    automatic = mapping is None
     if args.pair:
-        if not mapping or any(
-            (args.source, args.target, args.host, args.npu, args.port, args.unit, args.all)
-        ):
-            raise ValueError("--pair needs --topology and cannot be combined with UB selectors")
+        if any((args.source, args.target, args.host, args.npu, args.port, args.unit, args.all)):
+            raise ValueError("--pair cannot be combined with UB selectors")
+        if automatic and not args.refresh:
+            mapping = store.lookup() or _legacy_calibration(args)
+        if not mapping:
+            raise ValueError("--pair needs cached calibration or --topology")
         args.target = topology.select_pair(mapping, args.pair)
-    ports, monitors = sources(args, mapping)
+    observed = {}
+    ports, monitors = sources(args, mapping, observed)
+    if automatic and args.pair:
+        cards = {p.device for p in ports if p.side == "npu"}
+        live = discover(any(p.side == "host" for p in ports), True, cards, cache=True)
+        if not store.matches_ports(mapping, live, ports):
+            raise ValueError("UB ports changed. Run topo discover and recalibrate")
+    elif automatic:
+        mapping = _auto_topology(args, ports, observed, quick, args.linked)
     links = mapping["links"] if mapping else []
     if args.linked:
         subset = {p: ports[p] for pair in endpoint_pairs(ports, links) for p in pair}
@@ -140,13 +224,22 @@ def capture(args, annotation, mapping=None):
             raise ValueError("no complete calibrated pairs in selection")
         print(f"Calibrated only: {len(subset)}/{len(ports)} UB ports", file=sys.stderr)
         ports = subset
-    if any(p.side == "npu" for p in ports):
+    return ports, monitors, mapping
+
+
+def _build_session(args, annotation, mapping, quick):
+    ports, monitors, mapping = _resolve_sources(args, mapping, quick)
+    links = mapping["links"] if mapping else []
+    has_npu = any(p.side == "npu" for p in ports)
+    if has_npu:
         args.dcmi = args.dcmi or os.environ.get("UBPERF_DCMI")
+    if quick and args.dcmi and args.workers != 1:
+        args.dcmi_by_unit = True
     if args.dcmi_by_unit and not args.dcmi:
         raise ValueError("--dcmi-by-unit needs --dcmi or UBPERF_DCMI")
     default_workers = 16 if args.dcmi_by_unit else 8 if args.dcmi else 6
     workers = args.workers if args.workers is not None else default_workers
-    if args.dcmi and not any(p.side == "npu" for p in ports):
+    if args.dcmi and not has_npu:
         raise ValueError("--dcmi needs NPU ports")
     reader = DcmiReader(args.dcmi, args.host_nl, by_unit=args.dcmi_by_unit) if args.dcmi else None
     session = Session(
@@ -165,17 +258,39 @@ def capture(args, annotation, mapping=None):
     print(
         f"Sampling {len(session.ports)} port(s), {len(monitors)} PMU target(s)...", file=sys.stderr
     )
+    if quick and has_npu:
+        backend = "DCMI per UB unit" if args.dcmi_by_unit else "DCMI" if reader else "CLI"
+        print(f"NPU reader: {backend}, {workers} workers", file=sys.stderr)
+    return session
+
+
+def _run_command(session, args, cmd):
+    if getattr(args, "phases", False):
+        return run_phases(session, cmd)
+    with session:
+        for attempt in range(getattr(args, "repeat", None) or 1):
+            status = subprocess.run(cmd).returncode
+            if status:
+                break
+    window = session.trace["windows"][-1]
+    if args.mode == "record":
+        window["runs"] = attempt + 1
+    window["exit_code"] = status
+    return status
+
+
+def capture(args, annotation, mapping=None):
+    cmd = _validate_capture(args)
+    quick = args.mode == "record" and bool(cmd)
+    session = _build_session(args, annotation, mapping, quick)
     status = 0
     try:
         if args.baseline:
             session.baseline(args.baseline)
-        if args.mode == "stat":
-            if cmd:
-                with session:
-                    status = subprocess.run(cmd).returncode
-                session.trace["windows"][-1]["exit_code"] = status
-            else:
-                session.sample(args.duration or 1)
+        if cmd:
+            status = _run_command(session, args, cmd)
+        elif args.mode == "stat":
+            session.sample(args.duration or 1)
         else:
             record(session, args)
     except KeyboardInterrupt:
@@ -183,6 +298,6 @@ def capture(args, annotation, mapping=None):
             raise
         status = 130
     finally:
-        if args.mode == "stat" and args.output and session.trace["windows"]:
+        if (args.mode == "stat" or quick) and args.output and session.trace["windows"]:
             raw(args.output, session.trace)
     return session.trace, status if status >= 0 else 128 - status

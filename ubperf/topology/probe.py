@@ -106,7 +106,7 @@ def trial(program, a, b, ports, reader):
     return session.trace
 
 
-def sweep(data, program, devices, folder, reader, kind, *, missing=False):
+def sweep(data, program, devices, folder, reader, kind, *, missing=False, on_update=None):
     folder = Path(folder)
     pairs = list(itertools.combinations(sorted(devices), 2)) if kind != "host" else []
     if kind != "peer":
@@ -144,6 +144,8 @@ def sweep(data, program, devices, folder, reader, kind, *, missing=False):
             raw(folder / f"probe-{a}-{b}.json", trace)
             data = updated
         raw(status, data)
+        if on_update:
+            on_update(data)
     print(f"Updated inventory: {status}")
     if failed:
         raise CaptureError(f"{failed} of {len(pairs)} probes failed or skipped; see {status}")

@@ -17,3 +17,6 @@ namespaces = false
 
 [tool.setuptools.package-data]
 "ubperf.web" = ["*.html", "*.css", "*.js"]
+
+[tool.setuptools.data-files]
+"include" = ["include/ubperf.h"]

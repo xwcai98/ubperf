@@ -36,9 +36,11 @@ class Session:
         )
         self._active = None
 
-    def snapshot(self, handles=None):
-        with ThreadPoolExecutor(max_workers=self.workers) as pool:
+    def snapshot(self, handles=None, *, pool=None):
+        if pool is not None:
             return self._snapshot(pool, handles)
+        with ThreadPoolExecutor(max_workers=self.workers) as executor:
+            return self._snapshot(executor, handles)
 
     def _snapshot(self, pool, handles):
         result = dispatch(pool, self.reader, self._plan, self.workers)
@@ -61,14 +63,17 @@ class Session:
 
     @contextmanager
     def _measure(self):
-        with pmu.counters(self.monitors) as handles:
-            before = self.snapshot(handles)
+        # Keep the workers ready for the final snapshot of short commands.
+        with ThreadPoolExecutor(max_workers=self.workers) as pool, pmu.counters(
+            self.monitors
+        ) as handles:
+            before = self.snapshot(handles, pool=pool)
             window = dict(before=before, start=time.monotonic_ns())
             yield self
             window["stop"] = time.monotonic_ns()
             # Read PMUs before launching UB tools to exclude their traffic.
             after = pmu.snapshot(handles)
-            after.update(self.snapshot())
+            after.update(self.snapshot(pool=pool))
             window["after"] = after
             self.trace["windows"].append(window)
 

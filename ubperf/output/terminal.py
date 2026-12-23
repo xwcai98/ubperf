@@ -11,6 +11,8 @@ def size(n):
 
 
 def terminal(win, limit=12):
+    if "phase" in win:
+        print(f"Phase: {win['phase']}")
     print(
         f"Window {win['duration']:.4f}s | max snapshot span {win['span_ms']:.1f}ms"
         " | UB bytes (decimal) / PMU raw counts"

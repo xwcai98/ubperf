@@ -2,7 +2,7 @@
 
 [README](../README.md) · [命令参考](reference.md) · [指标说明](metrics.md) · [常见问题](faq.md)
 
-先按[快速开始](../README.md#构建与自检)配置 `ubperf`，再在仓库根目录执行 `mkdir -p samples reports`。以下示例用 `samples/` 存原始记录，用 `reports/` 存导出文件。重复实验时换用新的文件名。
+先按[快速开始](../README.md#快速开始)配置 `ubperf`，再在仓库根目录执行 `mkdir -p samples reports`。以下示例用 `samples/` 存原始记录，用 `reports/` 存导出文件。重复实验时换用新的文件名。
 
 ## 离线回放
 
@@ -27,6 +27,35 @@ ubperf top --npu 0 --interval 1 --count 5
 
 先用 `list` 查看端口，再用 `top` 找出收发量较大的端口。`--interval 1` 表示两次采集之间等待 1 秒，加上读取计数器的时间，实际刷新间隔会更长。
 
+## 运行程序并保存报告
+
+```bash
+ubperf record --npu 0 -- ./benchmark
+```
+
+工具先检查程序路径，枚举所选端口，读取初始计数，再启动程序。程序退出后读取结束计数，生成 JSON 和 HTML。程序应在退出前等待设备操作完成。输出目录默认为 `samples/run-…/`，每次运行单独保存。用 `-o samples/test.json` 指定文件时，报告默认写入 `samples/test.html`。
+
+首次测量先保留整张卡的端口。指定 `--npu 0` 只采这张卡，查看 CPU 对端时再加 `--host all`，先执行 `sudo -v`。工具优先读取[本机标定库](topology.md#本机拓扑缓存)。找不到标定结果时，`record -- COMMAND` 依次检查当前目录下的 `samples/calibrated.json` 和 `calibrated.json`，校验通过后存入本机缓存。可用 `--topology` 指定其他标定库。没有可用标定库时，工具尝试获取设备拓扑，保留端口计数，不自动运行标定负载。换卡或改线后请重新标定。
+
+短任务可使用[DCMI 适配器](reference.md#dcmi)。以下示例适用于已确认流量经过 NPU 0 的 UB0 P0 和 UB1 P0 的场景。
+
+```bash
+sh native/build.sh
+export UBPERF_DCMI="$PWD/ubperf_dcmi.so"
+ubperf record --npu 0 --port 0 --repeat 8 -- ./benchmark
+```
+
+`--port 0` 只采两个 UB 单元的 P0，其他端口的流量不会出现在报告中。`--repeat 8` 在同一对快照之间依次启动程序 8 次，计时包括每次启动和退出。不适合有一次性副作用的命令。若程序本身支持循环，优先在程序内重复传输。对比[快照开销实测](validation/performance.md#命令采集的快照开销)。
+
+## 按阶段采集
+
+已接入 [C/C++ 分阶段采样](integration.md)的程序可以在一次运行中生成多个窗口。以下命令同时记录 CPU、NPU 和 SSD 的 PCIe 事件。根据本机设备修改参数。
+
+```bash
+sudo -v
+ubperf record --phases --npu 0 --host all --pcie nvme3 -- ./benchmark
+```
+
 ## 跟踪一次卡间拷贝
 
 把 `./benchmark` 换成自己的程序。程序退出前应等待异步拷贝完成。
@@ -36,7 +65,7 @@ ubperf stat --npu all -o samples/copy.json -- ./benchmark
 ubperf report samples/copy.json --html reports/copy.html
 ```
 
-第一次测量建议保留所有卡。只采源卡和目标卡会漏掉其他卡上的流量。已有[本机标定库](topology.md)时，在 `stat` 的 `--` 前加 `--topology samples/calibrated.json`，报告才能按已标定连接核对两端计数。
+第一次测量建议保留所有卡。只采源卡和目标卡会漏掉其他卡上的流量。已有[本机标定库](topology.md)时，`stat` 会自动加载，报告可按已标定连接核对两端计数。
 
 ## 同时观察 CPU 和 NPU
 

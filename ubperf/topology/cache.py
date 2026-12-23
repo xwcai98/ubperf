@@ -1,4 +1,4 @@
-"""Short-lived per-card discovery results. Counters and pairings are never cached."""
+"""Short-lived per-card discovery results. See store.py for machine topology."""
 
 import json
 import os

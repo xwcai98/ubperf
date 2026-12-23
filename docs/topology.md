@@ -18,9 +18,21 @@ flowchart LR
 
 只有第 2 步会主动传输测试数据。已有本机标定库时可直接跳到[第 4 步](#4-跟踪已标定端口)。只想查看设备清单时，完成第 1 步即可。
 
+## 本机拓扑缓存
+
+直接运行 `ubperf record --npu 0 -- ./benchmark` 即可采集。没有标定库时，报告仍会显示端口计数。只采一张卡不会覆盖整机清单。
+
+同一用户在同一台机器上切换目录后，可用 `ubperf topo show` 查看缓存文件路径和标定进度。默认目录是 `~/.cache/ubperf/<机器标识摘要>/`，设置了 `XDG_CACHE_HOME` 时改用 `$XDG_CACHE_HOME/ubperf/<机器标识摘要>/`。
+
+- `topo discover` 保存整机清单 `topology.json`。UB 端口或 NPU 间的 UB 连接变化时，工具会提示重新标定并移除旧标定缓存。
+- `topo probe` 每测完一组就更新 `calibrated.json`。`topo calibrate` 导入本机样本时也会合并已验证的端口对。
+- `stat`、`top` 和 `record` 自动读取本机标定库。用 `--topology 文件` 可指定其他清单。离线回放使用记录内嵌的拓扑或手动指定的文件。
+
+改线后如果端口编号和设备连接列表都没变，工具无法识别。请先用 `ubperf topo show` 确认路径，移走缓存里的 `calibrated.json` 和工作目录中的旧标定库，再重新发现和标定。
+
 ## 1. 发现设备
 
-在 A5 主机上按[快速开始](../README.md#构建与自检)配置 `ubperf`，然后在仓库根目录运行。此步骤只读取设备信息。
+在 A5 主机上按[快速开始](../README.md#快速开始)配置 `ubperf`，然后在仓库根目录运行。此步骤只读取设备信息。
 
 ```bash
 mkdir -p samples reports
@@ -37,13 +49,13 @@ NPU 枚举从 U0 P0 开始。遇到无效端口（退出码 13 且提示端口�
 
 拓扑图分别显示设备对覆盖率和已标定端口对数。Host 与一张 NPU 之间可以有多对端口，设备覆盖率只计一次。双端口分流需要两条路径都通过标定。展开「待测」可查看缺少的连接和上次失败原因。网卡只统计驱动报告的 UB 可达关系。
 
-如果只需更新端口状态、网卡、NUMA 和 NVMe 信息，可保留本机的标定结果。
+已有标定库时，再次运行 `ubperf topo discover` 会更新端口状态、网卡、NUMA 和 NVMe 信息。若还需要导出带标定结果的文件，可以指定上次探测的清单。
 
 ```bash
-ubperf topo discover --refresh-from samples/calibrated.json -o samples/refreshed.json
+ubperf topo discover --refresh-from samples/probe-01/status/topology.json -o samples/refreshed.json
 ```
 
-工具会核对机器标识和 UB 端口列表。更换硬件或改线后，即使端口编号没变，也要重新发现和标定。
+工具会核对机器标识、UB 端口列表和 NPU 间的 UB 连接。更换硬件或改线后，即使端口编号没变，也要重新发现和标定。
 
 ### NVMe SSD
 
@@ -110,8 +122,7 @@ ubperf topo probe --inventory samples/topology.json --npu 0,5 --program ./ubperf
 每组结束后，工具将标定结果和失败原因写入 `status/topology.json`。单组失败不影响后续探测。只要有一组跳过或失败，命令最终返回非零。顶层的 `probe-*.json` 只保存通过校验和标定的样本。
 
 ```bash
-cp samples/probe-01/status/topology.json samples/calibrated.json
-ubperf topo show samples/calibrated.json --html reports/topology.html
+ubperf topo show --html reports/topology.html
 ```
 
 已有单独的探测样本时，也可以手动合并。这种方式只导入成功样本，不带入失败记录。
@@ -140,7 +151,7 @@ ubperf topo calibrate --inventory samples/topology.json samples/probe-01/probe-*
 `--missing` 只测试尚未标定、双端口分流缺一条记录或上次失败的设备组合。补测成功后，工具会清除对应的失败记录。
 
 ```bash
-ubperf topo probe --inventory samples/calibrated.json --npu all --missing \
+ubperf topo probe --npu all --missing \
   --program ./ubperf-probe --dcmi ./ubperf_dcmi.so --dir samples/probe-02
 ```
 
@@ -151,7 +162,7 @@ ubperf topo probe --inventory samples/calibrated.json --npu all --missing \
 将 `./benchmark` 换成实际负载。没有编译 DCMI 适配器时去掉 `--dcmi ./ubperf_dcmi.so`。
 
 ```bash
-ubperf trace --topology samples/calibrated.json --pair npu:0,npu:5 \
+ubperf trace --pair npu:0,npu:5 \
   --dcmi ./ubperf_dcmi.so -o samples/trace.json --html reports/trace.html -- ./benchmark
 ubperf report samples/trace.json --html reports/replay.html
 ```

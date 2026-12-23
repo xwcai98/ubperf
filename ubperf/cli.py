@@ -1,8 +1,11 @@
 """CLI boundary: selection, workload barrier, recording and offline replay."""
 
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
+from contextlib import suppress
 from pathlib import Path
 
 from ubperf import output
@@ -16,6 +19,7 @@ from ubperf.doctor import doctor
 from ubperf.model import Port
 from ubperf.topology import inventory as topology
 from ubperf.topology.calibration import calibrate
+from ubperf.topology import store
 
 
 def payload_spec(text):
@@ -26,23 +30,41 @@ def payload_spec(text):
     return dict(port=str(Port.parse(port)), direction=direction, bytes=int(size))
 
 
+def _inventory(args):
+    if args.inventory:
+        return topology.load(args.inventory, live=args.action == "probe")
+    for name in (store.CALIBRATION, store.INVENTORY):
+        cached = store.lookup(name)
+        if cached:
+            args.inventory = str(store.directory() / name)
+            print(f"Topology cache: {args.inventory}", file=sys.stderr)
+            return cached
+    if Path("topology.json").is_file():
+        args.inventory = "topology.json"
+        return topology.load(args.inventory, live=args.action == "probe")
+    raise ValueError("no local inventory; run ubperf topo discover first")
+
+
 def topo_command(args):
     if args.action == "probe":
         from ubperf.topology.probe import sweep
 
-        data = topology.load(args.inventory, live=True)
+        data = _inventory(args)
         available = {Port.parse(p).device for p in data["ports"] if p.startswith("npu:")}
         devices = available if args.npu == "all" else ids(args.npu)
         if not devices or not devices <= available:
             raise ValueError("unknown NPU in topology")
         reader = DcmiReader(args.dcmi) if args.dcmi else None
-        return sweep(data, args.program, devices, args.dir, reader, args.kind, missing=args.missing)
+        return sweep(
+            data, args.program, devices, args.dir, reader, args.kind,
+            missing=args.missing, on_update=store.remember,
+        )
     if args.action == "discover" and args.refresh_from:
         data = topology.refresh(topology.load(args.refresh_from, live=True))
-    elif args.action == "discover" or (args.action == "show" and not args.inventory):
+    elif args.action == "discover" or (args.mode == "topology" and not args.inventory):
         data = topology.inventory()
     else:
-        data = topology.load(args.inventory)
+        data = _inventory(args)
     if args.action == "calibrate":
         if Path(args.output).resolve() in [Path(path).resolve() for path in args.probes]:
             raise ValueError("cannot overwrite probe trace")
@@ -53,6 +75,7 @@ def topo_command(args):
                 raise ValueError(f"{path}: {error}") from error
     if args.action != "show":
         output.raw(args.output, data)
+        store.remember(data, store.INVENTORY if args.action == "discover" else store.CALIBRATION)
     if args.action == "show" and args.html:
         if args.inventory and Path(args.html).resolve() == Path(args.inventory).resolve():
             raise ValueError("use distinct inventory and HTML paths")
@@ -60,6 +83,38 @@ def topo_command(args):
             raise ValueError("no UB ports in inventory")
         output.html(args.html, [], topology=data)
     topology.show(data)
+
+
+def command_record(args):
+    """Resolve command recording before opening counters or starting the child."""
+    if args.phases and (not args.command or args.repeat is not None):
+        raise ValueError("--phases requires -- COMMAND and excludes --repeat")
+    if not args.command:
+        if args.repeat is not None:
+            raise ValueError("--repeat requires -- COMMAND")
+        return
+    if args.command[0] != "--" or len(args.command) == 1:
+        raise ValueError("use record [options] -- COMMAND [args...]")
+    if any(x is not None for x in (args.interval, args.duration, args.count)):
+        raise ValueError("--interval, --count and --duration are for continuous recording")
+    if args.repeat is not None and args.repeat < 1:
+        raise ValueError("--repeat must be positive")
+    if not shutil.which(args.command[1]):
+        raise ValueError(f"cannot execute {args.command[1]}")
+    if not args.output:
+        root = Path("samples")
+        root.mkdir(exist_ok=True)
+        args.run_dir = Path(tempfile.mkdtemp(dir=root, prefix="run-"))
+        args.output = str(args.run_dir / "trace.json")
+    if not args.html:
+        target = Path(args.output).with_suffix(".html")
+        if target.exists():
+            raise ValueError(f"{target} exists. Specify --html to replace it")
+        args.html = str(target)
+    for path in (args.output, args.html, args.csv):
+        if path and (not Path(path).parent.is_dir() or Path(path).is_dir()):
+            raise ValueError(f"invalid output path: {path}")
+    print(f"JSON: {args.output}", file=sys.stderr)
 
 
 def check_outputs(args):
@@ -119,6 +174,17 @@ def render(args, trace, mapping):
         }
         for path in getattr(args, "compare", [])
     ]
+    if getattr(args, "phases", False):
+        print(f"Recorded {len(windows)} phases", file=sys.stderr)
+    elif args.mode == "record" and args.command:
+        window = windows[0]
+        print(f"Command runs: {trace['windows'][0]['runs']}", file=sys.stderr)
+        if window["wide_span"]:
+            print(
+                "Short window: compare byte counts. Narrow the port selection or "
+                "use --repeat N for a repeatable command.",
+                file=sys.stderr,
+            )
     if args.csv:
         output.export_csv(args.csv, windows)
     if args.html:
@@ -145,6 +211,8 @@ def main(argv=None):
             for port, state in sorted(ports.items()):
                 print(f"{str(port):<20} {state}")
             return 0
+        if args.mode == "record":
+            command_record(args)
         check_outputs(args)
         mapping = (
             topology.load(args.topology, live=args.mode != "report") if args.topology else None
@@ -164,3 +232,8 @@ def main(argv=None):
         return 2
     except KeyboardInterrupt:
         return 130
+    finally:
+        # Remove only empty directories created for an unsuccessful recording.
+        if getattr(args, "run_dir", None) and not Path(args.output).exists():
+            with suppress(OSError):
+                args.run_dir.rmdir()

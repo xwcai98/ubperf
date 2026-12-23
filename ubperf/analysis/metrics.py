@@ -5,7 +5,7 @@ import re
 from ubperf.analysis.quality import timing
 from ubperf.analysis.workload import workload
 from ubperf.events import EVENTS, NAMES
-from ubperf.model import Port
+from ubperf.model import Port, phase_name
 
 
 def _delta(start, end, key):
@@ -208,7 +208,10 @@ def analyze(trace):
         if trace["schema"] != "ubperf/1" or not trace["windows"] or trace["flit_bytes"] != 20:
             raise ValueError("unsupported schema, flit size or empty trace")
         windows = [_window(w, 20) for w in trace["windows"]]
-        for raw, win in zip(trace["windows"], windows):
+        for i, (raw, win) in enumerate(zip(trace["windows"], windows), 1):
+            if "phase" in raw:
+                name = phase_name(raw["phase"])
+                win.update(phase=name, caption=f"{i} · {name}")
             if "workload" in raw:
                 win["workload"] = workload(raw["workload"], win)
         ports = {row["port"] for row in windows[0]["rows"]}

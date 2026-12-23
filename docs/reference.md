@@ -2,7 +2,7 @@
 
 [README](../README.md) · [指标说明](metrics.md) · [端口标定](topology.md) · [实测记录](validation.md)
 
-首次使用请先按[快速开始](../README.md#构建与自检)配置 `ubperf`。
+首次使用请先按[快速开始](../README.md#快速开始)配置 `ubperf`。
 
 ## 命令
 
@@ -13,7 +13,7 @@
 | `list` | 枚举所选端口和性能监测单元（PMU） |
 | `stat` / `trace` | 测量一个窗口。指定 `--duration 秒数` 或 `-- 程序 参数`，默认等待 1 秒 |
 | `top` | 连续刷新终端。不导出时只保留最近一个窗口 |
-| `record` | 连续采样，必须用 `-o` 指定 JSON 文件 |
+| `record` | 带 `-- 程序 参数` 时生成 JSON 和 HTML，默认一个窗口。省略程序时连续采样，必须指定 `-o` |
 | `report` | 离线重算 JSON。终端显示末窗，HTML 和 CSV 包含全部窗口 |
 | `topo` | 发现设备、运行探测负载、生成或查看标定库 |
 
@@ -21,13 +21,15 @@
 
 `doctor --source host npu` 用空格分隔数据源。`list`、`stat`、`top` 和 `record` 使用逗号，例如 `stat --source host,npu`。
 
-`stat` 返回被测程序退出码。工具错误返回 2，Ctrl+C 返回 130。
+`stat` 和带程序的 `record` 返回被测程序退出码。工具错误返回 2，Ctrl+C 返回 130。
 
 ## 时间与输出参数
 
 | 参数 | 用法 |
 |---|---|
 | `--duration 5` | 定时采集 5 秒。测量单个命令时改用 `-- 程序 参数` |
+| `--phases` | `record -- 程序` 按 [C/C++ 标记](integration.md)生成多个独立窗口。不能与 `--repeat`、`--duration`、`--count`、`--interval` 同用 |
+| `--repeat 8` | 仅用于 `record -- 程序`。同一窗口内依次执行 8 次，首次失败即停止。JSON 窗口的 `runs` 记录实际执行次数 |
 | `--interval 2 --count 6` | 连续采集 6 个窗口，每次等待 2 秒。默认等待 1 秒 |
 | `--baseline 2` | 负载开始前测 2 秒背景流量，保留原始速率和扣除背景后的速率 |
 | `-o samples/run.json` | 保存原始记录，可用于回放 |
@@ -41,7 +43,7 @@
 先用 `mkdir -p samples reports` 创建输出目录。
 
 - `report run.json` 生成 `run.html`。同名文件已存在时，显式指定 `--html` 可覆盖。只看终端用 `--terminal-only`。
-- `top` 和 `record` 指定 `-o` 后逐窗写入临时文件。正常结束、Ctrl+C 或采集失败时，已写完的窗口会替换目标文件。断电或强制终止可能丢失记录。
+- `top` 和连续采样的 `record` 指定 `-o` 后逐窗写入临时文件。正常结束、Ctrl+C 或采集失败时，已写完的窗口会替换目标文件。断电或强制终止可能丢失记录。
 - 长时间采集建议只写 JSON，内存中仅保留最新窗口。回放、导出 HTML 或 CSV 需要加载全部窗口。
 
 ## 选择数据源
@@ -58,8 +60,8 @@
 | `--target npu:0:0:0` | `npu:设备:UB单元:端口` |
 | `--pcie nvme0,nvme1` | NVMe 控制器名或 PCI 地址，例如 `0000:a4:00.0`。只支持域 0000 |
 | `--sllc hisi_sccl9_sllc2` | 指定 SLLC 监测点，可用逗号分隔 |
-| `--topology samples/calibrated.json --linked` | 在已选范围内，只读两端都入选的已标定端口对 |
-| `--topology samples/calibrated.json --pair npu:0,npu:5` | 仅采标定库中连接两个设备的 UB 端口 |
+| `--linked` | 在已选范围内，只读两端都入选的已标定端口对 |
+| `--pair npu:0,npu:5` | 仅采标定库中连接两个设备的 UB 端口 |
 
 `--target` 可重复，跳过 UB 枚举，不能与其他 UB 选择参数混用。`--target` 和 `--pair` 均可追加 `--pcie`、`--sllc`。单独使用 `--pcie` 或 `--sllc` 时默认选择该类全部目标。
 
@@ -71,7 +73,7 @@
 
 使用 `sudo` 启动整个工具时，输出归 root，随附的程序也以 root 运行。普通用户负载可在独立终端运行，配合定时采样。
 
-CLI 按设备缓存 NPU 端口及链路状态 300 秒，重启后失效。缓存位于 `$XDG_CACHE_HOME/ubperf` 或 `~/.cache/ubperf`。用 `list --npu all --refresh` 强制重新扫描。`topo discover` 直接查询硬件。标定结果和流量计数不进缓存。
+CLI 按设备缓存 NPU 端口及链路状态 300 秒，重启后失效。缓存位于 `$XDG_CACHE_HOME/ubperf` 或 `~/.cache/ubperf`。用 `list --npu all --refresh` 强制重新扫描。`topo discover` 直接查询硬件。整机清单和标定结果按[本机拓扑缓存](topology.md#本机拓扑缓存)单独保存。缓存不含采样窗口的流量计数。
 
 ### DCMI
 
@@ -102,8 +104,8 @@ ubperf record --topology samples/calibrated.json --npu all --dcmi-by-unit \
 ubperf top --topology samples/calibrated.json --npu all --linked
 ```
 
-- `--linked` 需要 `--topology`，不能与 `--all`、`--pair` 或 `--target` 同用。筛选后没有完整端口对时返回错误。未标定路径即使有流量也会被排除。
-- DCMI 默认每卡串行。`--dcmi-by-unit` 允许同一卡的 UB0 和 UB1 并发，同一单元仍串行。此模式在 A5-08 上验证。出现长尾或频繁重试时，去掉该选项或减少 `--workers`。
+- `--linked` 需要本机标定库或显式指定的 `--topology`，不能与 `--all`、`--pair` 或 `--target` 同用。筛选后没有完整端口对时返回错误。未标定路径即使有流量也会被排除。
+- `record -- 程序` 配置 DCMI 后默认按 UB 单元并行，`--workers 1` 可切回串行。其他模式下 DCMI 默认每卡串行。`--dcmi-by-unit` 允许同一卡的 UB0 和 UB1 并发，同一单元仍串行。此模式在 A5-08 上验证。出现长尾或频繁重试时，去掉该选项或减少 `--workers`。
 - Python 调用方可传入 `Session(ports, links=inventory["links"], reader=reader)`。用 `DcmiReader(path, by_unit=True)` 开启单元并发。调用方需核对标定库与采集主机一致。
 
 ## Python API

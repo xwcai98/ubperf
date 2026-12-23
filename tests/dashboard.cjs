@@ -31,6 +31,16 @@ async function main() {
     const errors = [];
     p.on("pageerror", (e) => errors.push(String(e)));
     const click = (mode) => p.click('[data-mode="' + mode + '"]');
+    const phased = JSON.parse(fs.readFileSync(mixed, "utf8"));
+    phased.windows[0].phase = "读取";
+    phased.windows[1].phase = "写入";
+    const phaseFile = path.join(tmp, "phases.json");
+    fs.writeFileSync(phaseFile, JSON.stringify(phased));
+    await p.goto(generate("phases", "report", phaseFile));
+    assert.equal(await p.innerText("#title"), "读取");
+    await p.selectOption("#window", "1");
+    assert.equal(await p.innerText("#title"), "写入");
+    assert.equal(await p.locator("#window option").nth(1).innerText(), "2 · 写入");
     const topology = path.join(fixtures, "topology.json");
     for (const args of [
       ["topo", "show", topology],

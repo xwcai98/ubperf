@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import os
 import sys
 import tempfile
 import time
@@ -10,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tests.samples import NPU, example, sample
+from ubperf import CaptureError, Port
 from ubperf.cli import main
 from ubperf.output import save
 
@@ -20,6 +22,9 @@ class Interface(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name)
         self.trace = self.path / "data.json"
+        cache = patch.dict(os.environ, XDG_CACHE_HOME=str(self.path / "cache"))
+        cache.start()
+        self.addCleanup(cache.stop)
 
     def cli(self, *args):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
@@ -34,6 +39,103 @@ class Interface(unittest.TestCase):
             )
         self.assertEqual(result, 7)
         self.assertEqual(json.loads(self.trace.read_text())["windows"][0]["exit_code"], 7)
+
+    def command_fixture(self):
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.path)
+        reader = patch(
+            "ubperf.session.read_port", side_effect=lambda p, **kw: sample(time.monotonic_ns())
+        )
+        self.addCleanup(reader.stop)
+        return reader.start()
+
+    def test_record_command_defaults_and_repeat(self):
+        reader = self.command_fixture()
+        with patch(
+            "ubperf.collectors.acquisition.discover", return_value={Port.parse(NPU): "up"}
+        ) as discover, patch(
+            "ubperf.collectors.acquisition.local_inventory", side_effect=CaptureError("unavailable")
+        ):
+            result = self.cli(
+                "record",
+                "--npu",
+                "0",
+                "--repeat",
+                "3",
+                "--",
+                sys.executable,
+                "-c",
+                "open('calls', 'a').write('x')",
+            )
+        self.assertEqual(result, 0)
+        discover.assert_called_once_with(False, True, {0}, cache=True, refresh=False)
+        self.assertEqual(reader.call_count, 2)
+        self.assertEqual(Path("calls").read_text(), "xxx")
+        (trace,) = self.path.glob("samples/run-*/trace.json")
+        self.assertEqual(json.loads(trace.read_text())["windows"][0]["runs"], 3)
+        self.assertTrue(trace.with_suffix(".html").is_file())
+
+    def test_auto_calibration_and_failed_repeat(self):
+        reader = self.command_fixture()
+        data = example("topology")
+        Path("calibrated.json").write_text(json.dumps(data))
+        with patch("ubperf.topology.inventory.machine_key", return_value=data["machine"]), patch(
+            "ubperf.topology.machine_key", return_value=data["machine"]
+        ):
+            result = self.cli(
+                "record",
+                "--target",
+                NPU,
+                "--repeat",
+                "4",
+                "-o",
+                self.trace,
+                "--",
+                sys.executable,
+                "-c",
+                "exit(7)",
+            )
+        self.assertEqual(result, 7)
+        trace = json.loads(self.trace.read_text())
+        self.assertEqual(trace["topology"]["links"], data["links"])
+        self.assertEqual(trace["windows"][0]["runs"], 1)
+        self.assertEqual(reader.call_count, 2)
+        self.assertTrue(self.trace.with_suffix(".html").exists())
+
+    def test_record_command_checks_before_launch(self):
+        reader = self.command_fixture()
+        cmd = ["--", sys.executable, "-c", "open('ran','w')"]
+        for invalid in (
+            ["--count", "2"],
+            ["--interval", "1"],
+            ["--repeat", "0"],
+            ["--duration", "1"],
+        ):
+            self.assertEqual(self.cli("record", "--target", NPU, *invalid, *cmd), 2)
+        html = self.trace.with_suffix(".html")
+        html.write_text("keep")
+        self.assertEqual(self.cli("record", "--target", NPU, "-o", self.trace, *cmd), 2)
+        self.assertEqual(html.read_text(), "keep")
+        reader.assert_not_called()
+        reader.side_effect = CaptureError("permission denied")
+        with patch("ubperf.collectors.acquisition.local_inventory", side_effect=OSError()):
+            self.assertEqual(self.cli("record", "--target", NPU, *cmd), 2)
+        self.assertFalse(Path("ran").exists())
+        self.assertFalse(list(Path("samples").glob("run-*")))
+
+    def test_record_skips_foreign_calibration(self):
+        self.command_fixture()
+        foreign = example("topology")
+        foreign["machine"] = "f" * 24
+        Path("calibrated.json").write_text(json.dumps(foreign))
+        with patch("ubperf.collectors.acquisition.local_inventory", side_effect=OSError()):
+            self.assertEqual(
+                self.cli(
+                    "record", "--target", NPU, "-o", self.trace, "--", sys.executable, "-c", "pass"
+                ),
+                0,
+            )
+        self.assertNotIn("topology", json.loads(self.trace.read_text()))
 
     def test_record_adjacent_and_top_bound(self):
         for mode in ("record", "top"):

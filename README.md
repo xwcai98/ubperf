@@ -6,41 +6,27 @@ ubperf 是 Ascend 950DT 的 UB 互连流量分析工具。它按端口统计 CPU
 
 ## 快速开始
 
-### 构建与自检
-
-在仓库根目录构建单文件命令，需要 Python 3.8 或更高版本，无需安装第三方 Python 包。
+在 A5 主机上进入仓库根目录，使用 Python 3.8 或更高版本。把 `./benchmark` 换成要测的程序。
 
 ```bash
 python3 build.py
 export PATH="$PWD/dist:$PATH"
-ubperf --version
+ubperf record --npu 0 -- ./benchmark
 ```
 
-`PATH` 设置只对当前终端及其子进程生效。新开终端后，在仓库根目录重新执行 `export` 那一行。也可用 `python3 -m pip install .` 将 `ubperf` 安装到当前 Python 环境。
+首次采集无需提前检查拓扑。已有[本机标定库](docs/topology.md#本机拓扑缓存)时，换目录运行也会自动加载。
 
-在 A5 主机上检查 NPU 访问权限。
+打开终端打印的 `samples/run-…/trace.html`。同目录的 `trace.json` 可以回放。若采集失败，用 `ubperf doctor --source npu` 检查访问权限。
 
-```bash
-ubperf doctor --source npu
-```
+| 任务 | 命令 |
+|---|---|
+| 启动程序并生成报告 | `ubperf record --npu 0 -- ./benchmark` |
+| 观察已运行的任务 5 秒 | `ubperf stat --npu 0 --duration 5` |
+| 持续刷新终端 | `ubperf top --npu 0` |
+| 连续记录 10 个窗口 | `ubperf record --npu 0 --count 10 -o run.json` |
+| 离线回放 | `ubperf report run.json` |
 
-自检输出 `OK` 后即可采集。若显示 `FAIL`，参见[权限与依赖](docs/reference.md#权限与依赖)。
-
-### 采集 NPU 0 的流量
-
-在负载运行期间执行以下命令，统计 5 秒内各端口的发送量和接收量。
-
-```bash
-mkdir -p samples reports
-ubperf stat --npu 0 --duration 5 \
-  -o samples/run.json --html reports/run.html
-```
-
-终端显示本次统计结果。用浏览器打开 `reports/run.html` 查看端口分布。`samples/run.json` 保存原始计数和读取时间，可用于[离线回放和实验对比](docs/usage.md)。
-
-### 核对链路两端的流量
-
-上面的命令只采集 NPU 0。要查明对端哪些端口收到了数据，还需同时采集对端，并加载[本机标定库](docs/topology.md)。标定库记录了通过传输实验确认的端口配对关系。
+要区分读取、写入和校验，见 [C/C++ 分阶段采样](docs/integration.md)。核对 CPU 与 NPU 的流量时，需要[同时采集两端](docs/usage.md#同时观察-cpu-和-npu)并加载[本机标定库](docs/topology.md)。
 
 ## 报告示例
 
@@ -53,17 +39,18 @@ ubperf stat --npu 0 --duration 5 \
 - **第一行**的两个 P7 是已标定的端口对。
 - **其余六行**中，NPU 2–7 各有一组收发量与两端匹配。虚线框表示可能经过的设备，仅凭计数无法确定实际转发路径。
 
-切换到 **D2D 同步拷贝**，可以看到 CPU 1 的 P7 接收了约 2,115 MiB，P5 发送了约 2,110 MiB。要比较两次实验的条件和结果，见[卡间拷贝复测](docs/validation.md#d2d-拷贝复测)。
+切换到 **D2D 同步拷贝**，可以看到 CPU 1 的 P7 接收了约 2,115 MiB，P5 发送了约 2,110 MiB。要比较两次实验的条件和结果，见[卡间拷贝复测](docs/validation/transfers.md#d2d-拷贝复测)。
 
-选择 **NDS 异步读** 或 **NDS 异步写**，在流量拓扑中查看经过 Host 缓冲区的读写方向。切换到物理拓扑，可对照 Server 上 nvme3 的 PCIe 事件和 NPU 0 的 UB 端口流量。详见 [NDS 异步读写](docs/validation.md#nds-异步读写)。
+选择 **NDS 异步读** 或 **NDS 异步写**，在流量拓扑中查看经过 Host 缓冲区的读写方向。切换到物理拓扑，可对照 Server 上 nvme3 的 PCIe 事件和 NPU 0 的 UB 端口流量。详见 [NDS 异步读写](docs/validation/transfers.md#nds-异步读写)。
 
-选择 **AIV URMA 读 Host · 双口**，打开 **端口分流**，可以看到两个端口分别接收了 50.01% 和 49.99% 的业务流量。打开 **实验对比**，选单口读作为参考，比较两次传输的应用吞吐和端口分布。详见[单口与双口对比](docs/validation.md#aiv-urma-单口与双口对比)。
+选择 **AIV URMA 读 Host · 双口**，打开 **端口分流**，可以看到两个端口分别接收了 50.01% 和 49.99% 的业务流量。打开 **实验对比**，选单口读作为参考，比较两次传输的应用吞吐和端口分布。详见[单口与双口对比](docs/validation/transfers.md#aiv-urma-单口与双口对比)。
 
 ## 文档
 
 | 主题 | 内容 |
 |---|---|
 | [使用指南](docs/usage.md) | 监测运行中的任务、跟踪一次拷贝、导出 CSV、对比实验 |
+| [C/C++ 接入](docs/integration.md) | 编译示例、标记采样范围、处理超时和异常退出 |
 | [命令参考](docs/reference.md) | 数据源、端口选择、采样参数、权限和 Python API |
 | [指标说明](docs/metrics.md) | 端口计数与有效载荷的差别、速率计算、采样误差 |
 | [拓扑与端口标定](docs/topology.md) | 查看设备连接和网卡归属、标定 UB 端口、补测缺失的连接 |
