@@ -39,6 +39,7 @@ function groupLabel(row) {
 }
 function shortName(row) {
   if (row.side === "pcie") return row.port.split("@0000:")[1];
+  if (row.side === "ddrc") return "D" + row.port.split("_ddrc")[1];
   if (row.side === "hha") return "H" + row.port.split("_hha")[1];
   if (row.side === "sllc") return "L" + row.port.split("_sllc")[1];
   const [, , die, port] = row.port.split(":");
@@ -59,9 +60,9 @@ function heatLabel(row, peak) {
 function heatmap(rows) {
   el("legend").innerHTML = '<span class="ramp"></span> 低 → 高 · 各源独立着色';
   el("inspect").textContent =
-    "UB 使用 B/s，PCIe、SLLC 和 HHA 使用事件计数/s。K、M、G 为十进制。0 表示无增量，— 表示未采集。";
+    "UB 使用 B/s，PCIe、SLLC、DDRC 和 HHA 使用事件计数/s。K、M、G 为十进制。0 表示无增量，— 表示未采集。";
   return (
-    ["npu", "host", "pcie", "sllc", "hha"]
+    ["npu", "host", "pcie", "sllc", "hha", "ddrc"]
       .map((side) => {
         const points = rows.filter((r) => r.side === side).sort((a, b) => natural(a.port, b.port));
         if (!points.length) return "";

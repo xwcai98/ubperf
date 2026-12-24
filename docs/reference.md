@@ -8,13 +8,14 @@
 
 | 命令 | 行为 |
 |---|---|
-| `doctor` | Host 和 NPU 各试读一个端口。PCIe 和 SLLC 逐项试读所选事件。任一失败返回 2 |
+| `doctor` | Host 和 NPU 各试读一个端口。PCIe、SLLC、HHA、DDRC 逐项试读所选事件。任一失败返回 2 |
 | `topology [文件]` | 指定文件时离线显示。省略文件时现场发现设备。可加 `--html reports/topology.html` |
 | `list` | 枚举所选端口和性能监测单元（PMU） |
 | `stat` / `trace` | 测量一个窗口。指定 `--duration 秒数` 或 `-- 程序 参数`，默认等待 1 秒 |
 | `top` | 连续刷新终端。不导出时只保留最近一个窗口 |
 | `record` | 带 `-- 程序 参数` 时生成 JSON 和 HTML，默认一个窗口。省略程序时连续采样，必须指定 `-o` |
 | `report` | 离线重算 JSON。终端显示末窗，HTML 和 CSV 包含全部窗口 |
+| `compare 文件…` | [多场景对比](usage.md#多场景对比)。默认写入 `compare.html`，用 `-o` 改路径，`--csv` 同时导出汇总表 |
 | `topo` | 发现设备、运行探测负载、生成或查看标定库 |
 
 查看子命令支持的完整参数可运行 `ubperf stat --help` 或 `ubperf topo probe --help`。常用命令组合见[使用指南](usage.md)。
@@ -52,25 +53,26 @@
 |---|---|
 | 无选择参数 | 全部 Host 和 NPU UB 端口 |
 | `-a` / `--all` | 两端 UB、全部本地 NVMe 控制器和 SLLC 监测点 |
-| `--source pcie,sllc` | 只采指定类别。可选 `host,npu,pcie,sllc,hha` |
+| `--source pcie,sllc` | 只采指定类别。可选 `host,npu,pcie,sllc,hha,ddrc` |
 | `--host-nl` | 采集 Host 端口的 [URMA 和 UBMEM 包数](metrics.md#urma-和-ubmem)。读取可能影响其他采集器 |
 | `--host 0,1` / `--npu 0,3` | Host 芯片或 NPU 设备。支持逗号列表和 `all` |
 | `--unit 1 --port 5,6` | 同时过滤已选两端的 Die 或 UB 单元及端口 |
 | `--target host:1:1:7` | `host:芯片:Die:端口` |
 | `--target npu:0:0:0` | `npu:设备:UB单元:端口` |
 | `--pcie nvme0,nvme1` | NVMe 控制器名或 PCI 地址，例如 `0000:a4:00.0`。只支持域 0000 |
+| `--ddrc` | 读取 `flux_rd`、`flux_wr`，默认全部通道。可指定逗号分隔的 PMU 名，如 `--ddrc hisi_sccl0_ddrc0_0`。需显式启用 |
 | `--hha` | 读取全部 HHA 的 `rx_outer`，也可指定逗号分隔的 PMU 名称。需要显式启用，`--all` 保持原采集范围 |
 | `--sllc hisi_sccl9_sllc2` | 指定 SLLC 监测点，可用逗号分隔 |
 | `--linked` | 在已选范围内，只读两端都入选的已标定端口对 |
 | `--pair npu:0,npu:5` | 仅采标定库中连接两个设备的 UB 端口 |
 
-`--target` 可重复，跳过 UB 枚举，不能与其他 UB 选择参数混用。`--target` 和 `--pair` 均可追加 `--pcie`、`--sllc`、`--hha`。单独使用任一选项 时默认选择该类全部目标。
+`--target` 可重复，跳过 UB 枚举，不能与其他 UB 选择参数混用。`--target` 和 `--pair` 均可追加 `--pcie`、`--sllc`、`--hha`、`--ddrc`。单独使用任一选项 时默认选择该类全部目标。
 
 ## 权限与依赖
 
 - **Host UB** 使用 `ubctl ls` 枚举，保留 DOWN 端口。非 root 进程通过 `sudo -n ubctl` 查询。先在同一交互终端执行 `sudo -v`。
 - **NPU UB** 设备号来自 `/dev/davinciN`。通过驱动逐卡查询 UB 单元和端口，保留 DOWN 端口。指定 `--topology` 时复用本机清单。指定 `--target` 时直接读取目标端口。
-- **PCIe / SLLC / HHA** 需要 Linux AArch64、兼容的 HiSilicon sysfs 事件和系统级 perf 权限。工具直接调用 `perf_event_open`，无需安装 perf 命令。
+- **PCIe / SLLC / HHA / DDRC** 需要 Linux AArch64、兼容的 HiSilicon sysfs 事件和系统级 perf 权限。工具直接调用 `perf_event_open`，无需安装 perf 命令。
 
 使用 `sudo` 启动整个工具时，输出归 root，随附的程序也以 root 运行。普通用户负载可在独立终端运行，配合定时采样。
 
@@ -140,3 +142,9 @@ session.trace["windows"][-1]["workload"] = {
 `device` 填已采集的 `npu:编号` 或 `host:编号`。`direction` 填该设备的 `tx` 或 `rx`。`bytes` 是本次传输的有效字节总数，须为正整数。`label` 和 `elapsed_ms` 可省略。计时须为正数，单位为毫秒。负载失败时请保留退出码，省略负载信息。
 
 回放时，只有选中匹配的设备和方向才会显示载荷与端口流量的差额。`--payload` 仍用于给单个端口指定载荷。
+
+## 多场景汇总
+
+`ubperf compare 文件… [-o 对比页] [--csv 汇总表] [--merge-rounds]` 读取原始采集 JSON。至少需要两个场景，可以来自同一文件的不同阶段。负载退出码非零时停止比较。默认按文件和完整阶段名分组。`--merge-rounds` 只去掉独立的轮次标记（如 `R2`、`round3`，不区分大小写）。
+
+CSV 以首个文件的首个阶段为参考。每行对应一个场景、测点和指标。`delta` 为中位数之差，`change_pct` 为差值除以参考中位数再乘 100。参考值为零时百分比留空。网页中切换参考场景不会修改 CSV。原有 `report --compare` 仍用于逐窗口查看速率变化。

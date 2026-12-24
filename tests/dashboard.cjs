@@ -36,6 +36,28 @@ async function main() {
     phased.windows[1].phase = "写入";
     const phaseFile = path.join(tmp, "phases.json");
     fs.writeFileSync(phaseFile, JSON.stringify(phased));
+    const multi = path.join(tmp, "compare.html");
+    execFileSync("python3", ["-m", "ubperf", "compare", phaseFile, mixed, "-o", multi], {cwd: root});
+    await p.goto(pathToFileURL(multi).href);
+    assert.equal(await p.locator("#ref option").count(), 4);
+    await p.selectOption("#metric", "rx_mwr_flux");
+    await p.selectOption("#ref", "3");
+    await p.fill("#filter", "a4:00.0");
+    assert.equal(await p.locator("#body tr").count(), 1);
+    assert.match(await p.innerText("#body"), /n=3/);
+    assert.match(await p.innerText("#head th:last-child"), /参考/);
+    const memory = JSON.parse(fs.readFileSync(mixed, "utf8"));
+    for (const w of memory.windows) {
+      for (const key of ["before", "after"]) {
+        const sample = Object.values(w[key]).find(x => x.rx_mwr_flux);
+        w[key] = {hisi_sccl8_ddrc0_1: {flux_wr: sample.rx_mwr_flux, flux_rd: sample.tx_cpl_flux}};
+      }
+    }
+    const memFile = path.join(tmp, "memory.json");
+    fs.writeFileSync(memFile, JSON.stringify(memory));
+    await p.goto(generate("memory", "report", memFile));
+    assert.match(await p.textContent("#panels"), /SCCL8 · 所列通道合计/);
+    assert.match(await p.textContent("#visual"), /DDRC/);
     await p.goto(generate("phases", "report", phaseFile));
     assert.equal(await p.innerText("#title"), "读取");
     await p.selectOption("#window", "1");

@@ -58,6 +58,11 @@ def _direction(before, after, direction, flit, host):
         mean_packet_B=traffic / packets if packets else None,
         control_bytes=ctrl,
         control_packets=ctrl_packets,
+        control_flits=control,
+        control_packets_per_s=ctrl_packets / seconds if ctrl_packets is not None else None,
+        mean_control_flits=control / ctrl_packets if ctrl_packets and control is not None else None,
+        control_per_packet=ctrl_packets / packets if packets and ctrl_packets is not None else None,
+        control_flits_per_KiB=control * 1024 / traffic if traffic and control is not None else None,
         control_pct=100 * ctrl / total if total else None,
     )
     for name, key in (

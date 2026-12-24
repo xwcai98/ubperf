@@ -17,6 +17,31 @@ ubperf report examples/data/d2d-async.json \
 
 回放自己采集的单卡记录时，可直接运行 `ubperf report samples/run.json --html reports/replay.html`。不要把示例标定库套用到其他机器的记录上。
 
+## 多场景对比
+
+用仓库里的两次卡间拷贝记录生成对比表。
+
+```bash
+ubperf compare examples/data/d2d-sync.json examples/data/d2d-async.json \
+  -o reports/compare.html --csv reports/compare.csv
+```
+
+在页面上选择指标和参考场景，输入端口名或 PMU 名筛选测点。每列是一个文件中的一个阶段。没有阶段名时，同一文件的所有窗口归为一组。每格列出中位数、范围和有效窗口数。报告按测点名称和方向对齐数据，缺测显示「—」。
+
+同一阶段跑多轮时，可以复用阶段名。已把轮次写进名称的记录可加 `--merge-rounds`。例如 `NUMA1 H2D round0` 和 `NUMA1 H2D round1` 会归入 `NUMA1 H2D`，D2H 仍单独统计。
+
+比较控制流量时，先选同一个 Host 端口和方向。等量传输可看「控制包/业务包」，不同包长可看「控制 flit/业务 KiB」。再切换到「控制包/s」，检查总数增加是否与采样时间变长有关。具体口径见[指标说明](metrics.md)。
+
+## 采集内存控制器事件
+
+```bash
+ubperf doctor --source ddrc
+ubperf list --ddrc
+ubperf record --host all --npu 0 --ddrc --hha --sllc -- ./benchmark
+```
+
+需要系统级 perf 权限及 Host UB 读取权限。只看 DDRC 时可运行 `ubperf stat --ddrc --duration 5`。在报告中展开原始数据，查看各 SCCL 已选通道的读写事件合计和各通道明细。SCCL 编号与 NUMA 编号的对应关系取决于机器拓扑。
+
 ## 观察正在运行的任务
 
 ```bash

@@ -71,8 +71,8 @@ def select(args, mapping=None, observed=None):
 def sources(args, mapping=None, observed=None):
     requested = set(args.source.split(",")) if args.source is not None else set()
     kinds = {"host", "npu", "pcie", "sllc"}
-    if requested - (kinds | {"hha"}):
-        raise ValueError("expected --source host,npu,pcie,sllc,hha")
+    if requested - (kinds | {"hha", "ddrc"}):
+        raise ValueError("expected --source host,npu,pcie,sllc,hha,ddrc")
     if args.all:
         if (
             requested
@@ -80,6 +80,7 @@ def sources(args, mapping=None, observed=None):
             or args.npu
             or args.pcie
             or args.sllc
+            or args.ddrc
             or args.hha
             or getattr(args, "target", None)
         ):
@@ -88,7 +89,8 @@ def sources(args, mapping=None, observed=None):
     for kind in requested:
         if not getattr(args, kind):
             setattr(args, kind, "all")
-    monitors = pmu.discover_pmus(args.pcie, args.sllc, **({"hha": args.hha} if args.hha else {}))
+    extra = {k: getattr(args, k) for k in ("hha", "ddrc") if getattr(args, k)}
+    monitors = pmu.discover_pmus(args.pcie, args.sllc, **extra)
     if monitors and not (
         args.host or args.npu or getattr(args, "target", None) or getattr(args, "linked", False)
     ):

@@ -6,16 +6,25 @@ import argparse
 def parser():
     root = argparse.ArgumentParser(
         prog="ubperf",
-        description="A5 UB, PCIe and SLLC traffic profiler",
+        description="A5 UB, PCIe, SLLC, HHA and DDRC traffic profiler",
         epilog="Example: ubperf stat --host 1 --npu 0 --html traffic.html -- ./benchmark",
     )
     root.add_argument("--version", action="version", version="ubperf 1.0.0")
     sub = root.add_subparsers(dest="mode", required=True)
+    compare = sub.add_parser("compare", help="compare offline traces by file and phase")
+    compare.add_argument("traces", nargs="+", metavar="TRACE")
+    compare.add_argument("-o", "--output", default="compare.html", help="offline HTML report")
+    compare.add_argument("--csv", help="export metric summaries")
+    compare.add_argument(
+        "--merge-rounds",
+        action="store_true",
+        help="ignore standalone R1 or round1 tokens in phase names",
+    )
     doctor = sub.add_parser("doctor", help="test read access to counter sources")
     doctor.add_argument(
         "--source",
         nargs="+",
-        choices=["host", "npu", "pcie", "sllc", "hha"],
+        choices=["host", "npu", "pcie", "sllc", "hha", "ddrc"],
         default=["host", "npu", "pcie", "sllc"],
     )
     doctor.add_argument("--dcmi", help="DCMI adapter for the NPU check")
@@ -59,13 +68,14 @@ def parser():
                 action="store_true",
                 help="rescan NPU ports instead of using the five-minute cache",
             )
-            p.add_argument("--source", help="comma-separated host,npu,pcie,sllc,hha")
+            p.add_argument("--source", help="comma-separated host,npu,pcie,sllc,hha,ddrc")
             p.add_argument(
                 "--pcie",
                 nargs="?",
                 const="all",
                 help="NVMe controllers or full BDFs (default all NVMe)",
             )
+            p.add_argument("--ddrc", nargs="?", const="all", help="DDRC flux_rd/flux_wr PMUs")
             p.add_argument("--hha", nargs="?", const="all", help="HHA rx_outer PMUs (default all)")
             p.add_argument("--sllc", nargs="?", const="all", help="PMU names (default all)")
             p.add_argument("-a", "--all", action="store_true", help="UB, NVMe PCIe and SLLC")

@@ -54,10 +54,10 @@ def monitor(path, kind, device="", events=None):
     )
 
 
-def discover_pmus(pcie=None, sllc=None, sys=Path("/sys"), hha=None):
+def discover_pmus(pcie=None, sllc=None, sys=Path("/sys"), hha=None, ddrc=None):
     base = sys / "bus/event_source/devices"
     result = {}
-    for kind, selection in (("hha", hha), ("sllc", sllc)):
+    for kind, selection in (("hha", hha), ("sllc", sllc), ("ddrc", ddrc)):
         if not selection:
             continue
         paths = {p.name: p for p in base.glob(f"hisi_sccl*_{kind}*")}

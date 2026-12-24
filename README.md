@@ -1,6 +1,6 @@
 # ubperf
 
-ubperf 是 Ascend 950 的 UB 互连流量分析工具。它按端口统计 CPU 与 NPU、NPU 与 NPU 之间的收发量，支持实时监测、连续采样和离线回放。采集 UB 流量时也可以记录 PCIe、SLLC 和 HHA 性能事件。
+ubperf 是 Ascend 950 的 UB 互连流量分析工具。它按端口统计 CPU 与 NPU、NPU 与 NPU 之间的收发量，支持实时监测、连续采样和离线回放。采集 UB 流量时也可以记录 PCIe、SLLC、HHA 和 DDRC 性能事件。
 
 [下载示例报告](examples/report.html) · [使用指南](docs/usage.md) · [命令参考](docs/reference.md)
 
@@ -24,6 +24,8 @@ ubperf record --npu 0 -- ./benchmark
 | 观察已运行的任务 5 秒 | `ubperf stat --npu 0 --duration 5` |
 | 持续刷新终端 | `ubperf top --npu 0` |
 | 连续记录 10 个窗口 | `ubperf record --npu 0 --count 10 -o run.json` |
+| 采集内存控制器读写事件 | `ubperf stat --ddrc --duration 5` |
+| [对比多次实验](docs/usage.md#多场景对比) | `ubperf compare a.json b.json -o compare.html` |
 | 离线回放 | `ubperf report run.json` |
 
 要区分读取、写入和校验，见 [C/C++ 分阶段采样](docs/integration.md)。核对 CPU 与 NPU 的流量时，需要[同时采集两端](docs/usage.md#同时观察-cpu-和-npu)并加载[本机标定库](docs/topology.md)。

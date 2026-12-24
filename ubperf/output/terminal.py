@@ -34,7 +34,11 @@ def terminal(win, limit=12):
                 for d in ("tx", "rx")
             )
         )
-        print("Port            TX/s       relative      RX/s       relative    TX/RX B/pkt")
+        has_ctrl = any(r["tx_control_packets"] is not None for r in rows)
+        print(
+            "Port            TX/s       relative      RX/s       relative    TX/RX B/pkt"
+            + ("   TX/RX ctrl pkt/s" if has_ctrl else "")
+        )
         for row in rows[:limit]:
             rates = []
             for d in ("tx", "rx"):
@@ -45,6 +49,11 @@ def terminal(win, limit=12):
                 "-" if row[k] is None else f"{row[k]:.1f}"
                 for k in ("tx_mean_packet_B", "rx_mean_packet_B")
             )
+            if has_ctrl:
+                avg += "   " + "/".join(
+                    "-" if row[k] is None else f"{row[k]:.1f}"
+                    for k in ("tx_control_packets_per_s", "rx_control_packets_per_s")
+                )
             print(f"{row['port']:<13} {'  '.join(rates)}   {avg}")
         if len(rows) > limit:
             print(f"  + {len(rows) - limit} ports (use --limit {len(rows)} for all)")

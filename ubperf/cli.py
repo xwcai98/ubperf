@@ -213,6 +213,11 @@ def render(args, trace, mapping):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        if args.mode == "compare":
+            from ubperf.output.compare import compare
+
+            compare(args.traces, args.output, args.csv, args.merge_rounds)
+            return 0
         if args.mode == "doctor":
             return doctor(args.source, args.dcmi)
         if args.mode == "topology":

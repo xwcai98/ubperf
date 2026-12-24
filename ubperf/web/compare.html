@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ubperf · 多场景对比</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f6fa;
+      color: #172e46;
+      font:
+        14px/1.6 system-ui,
+        sans-serif;
+    }
+    header {
+      background: #102e49;
+      color: white;
+      padding: 16px 4%;
+      font-size: 17px;
+    }
+    header b {
+      color: #75e2d3;
+      margin-right: 24px;
+    }
+    main {
+      margin: 26px 4%;
+    }
+    nav {
+      display: flex;
+      align-items: end;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    input,
+    select {
+      display: block;
+      padding: 9px;
+      border: 1px solid #b8c9d9;
+      background: white;
+      color: inherit;
+      border-radius: 6px;
+      max-width: min(360px, 85vw);
+      font: inherit;
+    }
+    section {
+      border: 1px solid #d2deea;
+      background: white;
+      overflow: auto;
+      max-height: 68vh;
+      border-radius: 10px;
+    }
+    table {
+      border-spacing: 0;
+      min-width: 100%;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    th,
+    td {
+      padding: 12px 18px;
+      border-bottom: 1px solid #e0e9f0;
+      min-width: 185px;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #e9f0f7;
+      z-index: 1;
+      overflow-wrap: anywhere;
+    }
+    tr > :first-child {
+      text-align: left;
+      position: sticky;
+      left: 0;
+      background: white;
+      overflow-wrap: anywhere;
+      max-width: 280px;
+    }
+    tr:hover td {
+      background: #f0f8ff;
+    }
+    th:first-child {
+      z-index: 2;
+      background: #e9f0f7;
+    }
+    small {
+      display: block;
+      font-weight: 400;
+      color: #516882;
+    }
+    p {
+      color: #425d77;
+    }
+    em {
+      font-style: normal;
+      font-size: 12px;
+      margin-left: 12px;
+      color: #14669e;
+    }
+    strong {
+      color: #006c5d;
+    }
+  </style>
+  <header><b>ubperf</b>多场景对比</header>
+  <main>
+    <nav>
+      <label>参考场景<select id="ref"></select></label>
+      <label>指标<select id="metric"></select></label>
+      <label
+        >筛选测点<input
+          id="filter"
+          type="search"
+          placeholder="如 host:0 或 ddrc"
+      /></label>
+    </nav>
+    <p id="info"></p>
+    <section>
+      <table>
+        <thead id="head"></thead>
+        <tbody id="body"></tbody>
+      </table>
+    </section>
+    <p>
+      每格显示中位数、相对参考场景的变化和最小值至最大值。n
+      为有效窗口数。缺测显示 —，参考值为零时不计算百分比。
+    </p>
+    <p>
+      业务速率 Bps 按端口读取间隔计算。payload_GBps
+      仅使用程序提供的字节数和耗时。PMU
+      显示事件数或事件数/s。跨机器对比前请核对测点和拓扑。
+    </p>
+  </main>
+  <script type="application/json" id="data">
+    __DATA__
+  </script>
+  <script>
+    const el = (id) => document.getElementById(id);
+    const { groups, rows } = JSON.parse(el("data").textContent);
+    const fmt = (n) =>
+      n.toLocaleString("en-US", { maximumSignificantDigits: 6 });
+    function add(parent, tag, text) {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      parent.append(node);
+      return node;
+    }
+    const labels = {
+      payload_GBps: "有效带宽 GB/s",
+      Bps: "业务速率 B/s",
+      business_bytes: "业务字节",
+      control_packets: "控制包数",
+      control_packets_per_s: "控制包/s",
+      control_per_packet: "控制包/业务包",
+      mean_control_flits: "flit/控制包",
+      control_flits_per_KiB: "控制 flit/业务 KiB",
+      control_pct: "控制字节占比 (%)",
+      control_flits: "控制 flit",
+      duration_s: "窗口时长 (s)",
+      flux_wr: "DDRC 写事件",
+      flux_rd: "DDRC 读事件",
+    };
+    const metrics = new Set(rows.map((r) => r[1]));
+    for (const key of new Set([...Object.keys(labels), ...metrics]))
+      if (metrics.has(key))
+        el("metric").add(new Option(labels[key] || key, key));
+    const files = [...new Set(groups.map((g) => g.file))];
+    const short = (path) => path.split(/[\\/]/).pop();
+    const unique = new Set(files.map(short)).size === files.length;
+    const names = groups.map((g, i) =>
+      [i + 1, unique ? short(g.file) : g.file, g.phase]
+        .filter(Boolean)
+        .join(" · "),
+    );
+    names.forEach((name, i) => el("ref").add(new Option(name, i)));
+    function render() {
+      const base = Number(el("ref").value),
+        metric = el("metric").value;
+      const query = el("filter").value.trim().toLowerCase();
+      const points = rows.filter(
+        ([name, k]) => k === metric && name.toLowerCase().includes(query),
+      );
+      const peak = (a) => Math.max(0, ...a[2].map((v) => v?.[0] || 0));
+      points.sort((a, b) => peak(b) - peak(a));
+      el("head").replaceChildren();
+      el("body").replaceChildren();
+      const header = add(el("head"), "tr", "");
+      add(header, "th", "测点");
+      groups.forEach((g, i) => {
+        const th = add(header, "th", names[i]);
+        th.title = g.file;
+        add(
+          th,
+          "small",
+          (base === i ? "参考 · " : "") +
+            g.count +
+            " 个窗口" +
+            (g.wide ? " · " + g.wide + " 个快照跨度偏大" : ""),
+        );
+      });
+      for (const [point, , values] of points) {
+        const tr = add(el("body"), "tr", "");
+        add(tr, "td", point);
+        values.forEach((v, i) => {
+          const cell = add(tr, "td", v ? "" : "—");
+          if (!v) return;
+          const [mid, low, high, n] = v,
+            ref = values[base]?.[0];
+          add(cell, i === base ? "strong" : "b", fmt(mid));
+          if (i !== base && ref)
+            add(
+              cell,
+              "em",
+              ((mid - ref) / ref).toLocaleString("en-US", {
+                style: "percent",
+                signDisplay: "exceptZero",
+                maximumFractionDigits: 2,
+              }),
+            );
+          add(cell, "small", fmt(low) + " – " + fmt(high) + " · n=" + n);
+        });
+      }
+      el("info").textContent =
+        groups.length + " 个场景 · " + points.length + " 个测点 · " + metric;
+    }
+    for (const id of ["ref", "metric", "filter"]) el(id).oninput = render;
+    render();
+  </script>
+</html>

@@ -11,6 +11,7 @@ node_modules/
 # Generated reports and captures
 *.html
 !ubperf/web/index.html
+!ubperf/web/compare.html
 !/examples/**/*.html
 *.csv
 /reports/

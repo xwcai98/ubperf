@@ -1,6 +1,6 @@
 // All views share the active window and the same raw rate definitions.
-const order = ["pcie", "sllc", "hha", "host", "npu"].filter((side) => sides.includes(side));
-const names = { pcie: "PCIe", sllc: "SLLC", hha: "HHA", host: "CPU UB", npu: "NPU UB" };
+const order = ["pcie", "sllc", "hha", "ddrc", "host", "npu"].filter((side) => sides.includes(side));
+const names = { pcie: "PCIe", sllc: "SLLC", hha: "HHA", ddrc: "DDRC（TX 写 / RX 读）", host: "CPU UB", npu: "NPU UB" };
 const baselines = [];
 const mixed = hasUB && sides.some(isPMU);
 const hasFlows = !!inventory?.links?.length && windows.some((w) => w.flows?.length);
@@ -78,6 +78,7 @@ for (const [side, id] of [
 }
 const rate = (row, d) => {
   if (!row) return null;
+  if (row.side === "ddrc") return d === "tx" ? row.flux_wr_per_s : row.flux_rd_per_s;
   if (row.side === "hha") return d === "rx" ? row.rx_outer_per_s : null;
   const key = isPMU(row.side)
     ? el(row.side === "pcie" ? "pciEvent" : "linkEvent").value + "_per_s"

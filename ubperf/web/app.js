@@ -19,8 +19,8 @@ const volume = (x) => {
 const sum = (rows, key) => rows.reduce((s, r) => s + r[key], 0);
 let selected = 0,
   view = "traffic";
-const isPMU = (s) => s === "pcie" || s === "sllc" || s === "hha";
-const events = (r) => Object.keys(r).filter((k) => /^(tx|rx)_/.test(k) && !k.endsWith("_per_s"));
+const isPMU = (s) => s === "pcie" || s === "sllc" || s === "hha" || s === "ddrc";
+const events = (r) => Object.keys(r).filter((k) => /^(tx|rx|flux)_/.test(k) && !k.endsWith("_per_s"));
 const hasUB = sides.some((s) => !isPMU(s));
 document.querySelectorAll("[data-view], footer").forEach((e) => e.hidden = !hasUB);
 for (const side of sides) {
@@ -29,6 +29,10 @@ for (const side of sides) {
     continue;
   }
   for (const r of windows[0].rows.filter((r) => r.side === side)) {
+    if (side === "ddrc") {
+      el("scope").add(new Option(r.port + " · 写 / 读", r.port + "/flux"));
+      continue;
+    }
     const families = new Set(events(r).map((k) => k.slice(3)));
     for (const family of families)
       el("scope").add(new Option(r.port + " · " + family, r.port + "/" + family));
@@ -42,6 +46,7 @@ function timeline() {
   const series = windows.map((w) => {
     if (family) {
       const row = w.rows.find((r) => r.port === scope);
+      if (family === "flux") return [row.flux_wr, row.flux_rd];
       return [row["tx_" + family], row["rx_" + family]];
     }
     const rows = w.rows.filter((r) => r.side === el("scope").value);
@@ -51,7 +56,7 @@ function timeline() {
   el("timeline").innerHTML = series
     .map(
       ([x, y], i) =>
-        `<button data-window="${i}" title="TX ${label(x)} / RX ${label(y)}" class="${i === selected ? "active" : ""}">
+        `<button data-window="${i}" title="${family === "flux" ? "写" : "TX"} ${label(x)} / ${family === "flux" ? "读" : "RX"} ${label(y)}" class="${i === selected ? "active" : ""}">
  <div><b style="height:${(40 * (x || 0)) / peak}px;background:var(--tx)"></b><b style="height:${(40 * (y || 0)) / peak}px;background:var(--rx)"></b></div>#${i + 1}</button>`,
     )
     .join("");
@@ -59,7 +64,7 @@ function timeline() {
 function monitorPanel(side, rows) {
   const keys = [...new Set(rows.flatMap(events))];
   const sort = el("sort").value;
-  const score = (r) => Math.max(0, ...keys.filter((k) => sort === "peak" || k.startsWith(sort))
+  const score = (r) => Math.max(0, ...keys.filter((k) => sort === "peak" || k.startsWith(sort) || k === (sort === "tx" ? "flux_wr" : "flux_rd"))
     .map((k) => r[k + "_per_s"] || 0));
   rows.sort((a, b) => sort === "name" ? a.port.localeCompare(b.port) : score(b) - score(a));
   const peak = keys.map((key) => Math.max(1, ...rows.map((r) => r[key + "_per_s"] || 0)));
@@ -71,11 +76,24 @@ function monitorPanel(side, rows) {
       <div><span class="track"><i style="width:${100 * rate / peak[index]}%"></i></span>${fmt(rate,1)}/s</div>
       ${net == null ? "" : "<small>扣基线 " + fmt(net,1) + "/s</small>"}</td>`;
   }
+  const totals = new Map();
+  if (side === "ddrc") {
+    for (const r of rows) {
+      const chip = r.port.split("_")[1].toUpperCase();
+      if (!totals.has(chip)) totals.set(chip, {});
+      const group = totals.get(chip);
+      for (const key of keys)
+        if (r[key] != null) group[key] = (group[key] || 0) + r[key];
+    }
+  }
+  const summary = [...totals].sort().map(([name, g]) =>
+    `<tr><th>${name} · 所列通道合计</th>${keys.map(k=>`<th>${fmt(g[k])}</th>`).join("")}</tr>`
+  ).join("");
   return `<section><div class="row"><h2>${side === "pcie" ? "PCIe" : side.toUpperCase()}</h2>
     <small>原始增量与每秒速率 · 每列独立缩放 · 不折算字节</small></div>
     <div class="table"><table><thead><tr><th>PMU${side === "pcie" ? " @ BDF" : ""}</th>
     ${keys.map(k => "<th>"+k+"</th>").join("")}</tr></thead><tbody>
-    ${rows.map(r => "<tr><td><code>"+r.port+"</code></td>"+keys.map((k,i)=>cell(r,k,i)).join("")+"</tr>").join("")}
+    ${summary}${rows.map(r => "<tr><td><code>"+r.port+"</code></td>"+keys.map((k,i)=>cell(r,k,i)).join("")+"</tr>").join("")}
     </tbody></table></div></section>`;
 }
 // Protocol counters are directional packet counts, never shares of DL bytes.
@@ -89,7 +107,11 @@ function protocol(row, direction) {
   const detail = measured
     ? label + "（包数：UBMEM " + fmt(mem, 0) + "，URMA CTPH " + fmt(ctph, 0) + "，NTPH " + fmt(ntph, 0) + "）"
     : "协议未采集";
-  return {label, detail};
+  const ctrl = row?.[direction + "_control_packets"];
+  if (ctrl == null) return {label, detail};
+  const perPacket = row[direction + "_control_per_packet"];
+  return {label, detail: detail + " · 控制包 " + fmt(ctrl) +
+    (perPacket == null ? "" : " · 控制包/业务包 " + fmt(perPacket, 4))};
 }
 function portProtocol(row) {
   return "TX " + protocol(row, "tx").detail + " · RX " + protocol(row, "rx").detail;
@@ -116,7 +138,8 @@ function panel(side, rows) {
   const net = "tx_net_Bps" in rows[0];
   const headings = {
     traffic: ["TX 速率", "RX 速率", "TX 业务量", "RX 业务量", "间隔 (s)"],
-    packets: ["业务包数", "平均包长 (B)", "控制包数", "控制占比 (%)"],
+    packets: ["业务包数", "平均包长 (B)", "控制包数", "控制占比 (%)",
+      "控制 flit", "控制包/s", "flit/控制包", "控制包/业务包", "控制 flit/业务 KiB"],
     protocol: ["协议 TX / RX", "UBMEM 包数", "URMA CTPH 包数", "URMA NTPH 包数", "重试请求", "重试 ACK", "CRC"],
   };
   if (net) headings.traffic.push("扣基线 TX / RX (B/s)");
@@ -135,7 +158,12 @@ function panel(side, rows) {
         pair(r, "packets") +
         pair(r, "mean_packet_B", 1) +
         pair(r, "control_packets") +
-        pair(r, "control_pct", 2)
+        pair(r, "control_pct", 2) +
+        pair(r, "control_flits") +
+        pair(r, "control_packets_per_s", 1) +
+        pair(r, "mean_control_flits", 2) +
+        pair(r, "control_per_packet", 4) +
+        pair(r, "control_flits_per_KiB", 3)
       );
     return (
       cell(protocol(r, "tx").label + " / " + protocol(r, "rx").label) +
