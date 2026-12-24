@@ -1,6 +1,6 @@
 // All views share the active window and the same raw rate definitions.
-const order = ["pcie", "sllc", "host", "npu"].filter((side) => sides.includes(side));
-const names = { pcie: "PCIe", sllc: "SLLC", host: "CPU UB", npu: "NPU UB" };
+const order = ["pcie", "sllc", "hha", "host", "npu"].filter((side) => sides.includes(side));
+const names = { pcie: "PCIe", sllc: "SLLC", hha: "HHA", host: "CPU UB", npu: "NPU UB" };
 const baselines = [];
 const mixed = hasUB && sides.some(isPMU);
 const hasFlows = !!inventory?.links?.length && windows.some((w) => w.flows?.length);
@@ -8,7 +8,7 @@ const showOverview =
   !separateRuns &&
   !mixed &&
   windows.every((w) => w.paths?.length && (w.probe_bytes || w.paths.length <= 2));
-const canDraw = staticTopology || (hasUB && (!!inventory?.links?.length || !!inventory?.ub_pairs?.length || !!Object.keys(inventory?.nics || {}).length));
+const canDraw = staticTopology || !!inventory?.hccs || (hasUB && (!!inventory?.links?.length || !!inventory?.ub_pairs?.length || !!Object.keys(inventory?.nics || {}).length));
 let focusDevice = null,
   showMesh = false,
   allTraffic = false,
@@ -78,6 +78,7 @@ for (const [side, id] of [
 }
 const rate = (row, d) => {
   if (!row) return null;
+  if (row.side === "hha") return d === "rx" ? row.rx_outer_per_s : null;
   const key = isPMU(row.side)
     ? el(row.side === "pcie" ? "pciEvent" : "linkEvent").value + "_per_s"
     : "Bps";

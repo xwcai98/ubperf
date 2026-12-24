@@ -154,6 +154,10 @@ def validate(data):
             raise ValueError("invalid NIC relationship")
     pcie.validate_ports(data)
     validate_locality(data)
+    if "hccs" in data:
+        from ubperf.topology import hccs
+
+        hccs.check(data)
     failures = data.get("failures", [])
     if not isinstance(failures, list) or any(
         not isinstance(f, dict)
@@ -194,6 +198,8 @@ def refresh(data):
         raise ValueError("host or UB ports changed; discover and calibrate again")
     if fresh.get("ub_pairs", []) != data.get("ub_pairs", []):
         raise ValueError("UB connections changed; discover and calibrate again")
+    if data.get("numa") != fresh.get("numa"):
+        data = {k: v for k, v in data.items() if k != "hccs"}
     return validate({**data, **fresh, "links": data["links"]})
 
 
@@ -201,6 +207,8 @@ def show(data):
     print(
         f"{len(data['ports'])} UB ports | {len(data.get('ub_pairs', []))} NPU pairs via UB | {len(data['links'])} calibrated port pairs"
     )
+    if "hccs" in data:
+        print("HCCS: cross-socket CPU reads verified (HHA rx_outer), physical ports unknown")
     summary = coverage(data)
     for kind in ("peer", "host"):
         group = summary[kind]

@@ -55,6 +55,12 @@ async function main() {
       assert.equal(await p.locator(".device-group").count(), 2);
       assert.equal(await p.locator(".ssd").count(), 4);
       assert.equal(await p.locator('.ssd-link[data-cpu="host:1"]').count(), 4);
+      for (const socket of [0, 1]) {
+        const nodes = p.locator(`[data-device="host:${socket}"] .numa-node`);
+        assert.deepEqual((await nodes.allTextContents()).map(t => t.trim()), [0, 1].map(n => "NUMA " + (socket * 2 + n)));
+      }
+      await p.locator('[data-device="hccs"]').press("Enter");
+      assert.match(await p.innerText("#pinInfo"), /跨 CPU 读取已验证.*rx_outer.*读 2 GiB/s);
       const disk = p.locator('.ssd[data-device="nvme0"]');
       const cpu = await p.locator('.hw[data-device="host:1"]').boundingBox();
       const box = await disk.boundingBox();
@@ -124,6 +130,7 @@ async function main() {
     const grid = JSON.parse(fs.readFileSync(mixed, "utf8"));
     grid.windows = grid.windows.slice(0, 1);
     const inventory = JSON.parse(fs.readFileSync(topology, "utf8"));
+    delete inventory.hccs;
     const pod = path.join(tmp, "pod.json");
     const nics = {
       NIC0: {

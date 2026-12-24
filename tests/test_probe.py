@@ -77,8 +77,10 @@ done
     def test_refresh_preserves_links_only_on_matching_hardware(self):
         data = example("topology")
         fresh = dict(data, links=[], numa={})
+        fresh.pop("hccs", None)
         with patch("ubperf.topology.inventory.inventory", return_value=fresh):
             self.assertEqual(refresh(data)["links"], data["links"])
+            self.assertNotIn("hccs", refresh(data))
             fresh["ports"] = {}
             with self.assertRaises(ValueError):
                 refresh(data)

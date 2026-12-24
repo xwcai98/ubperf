@@ -71,8 +71,8 @@ def select(args, mapping=None, observed=None):
 def sources(args, mapping=None, observed=None):
     requested = set(args.source.split(",")) if args.source is not None else set()
     kinds = {"host", "npu", "pcie", "sllc"}
-    if requested - kinds:
-        raise ValueError("expected --source host,npu,pcie,sllc")
+    if requested - (kinds | {"hha"}):
+        raise ValueError("expected --source host,npu,pcie,sllc,hha")
     if args.all:
         if (
             requested
@@ -80,6 +80,7 @@ def sources(args, mapping=None, observed=None):
             or args.npu
             or args.pcie
             or args.sllc
+            or args.hha
             or getattr(args, "target", None)
         ):
             raise ValueError("--all cannot be combined with source selectors")
@@ -87,7 +88,7 @@ def sources(args, mapping=None, observed=None):
     for kind in requested:
         if not getattr(args, kind):
             setattr(args, kind, "all")
-    monitors = pmu.discover_pmus(args.pcie, args.sllc)
+    monitors = pmu.discover_pmus(args.pcie, args.sllc, **({"hha": args.hha} if args.hha else {}))
     if monitors and not (
         args.host or args.npu or getattr(args, "target", None) or getattr(args, "linked", False)
     ):
@@ -158,10 +159,13 @@ def _snapshot(ports, refresh):
 
 
 def _auto_topology(args, ports, observed, quick, required):
+    if not args.refresh and not ports and (args.hha or args.sllc):
+        cached = store.lookup()
+        return cached if cached and cached.get("hccs") else None
     if args.refresh or not ports:
         return _snapshot(ports, True) if quick and ports else None
     cached = store.lookup()
-    if not cached or not cached["links"]:
+    if not cached or not (cached["links"] or cached.get("hccs")):
         if quick or required:
             cached = _legacy_calibration(args, ports, observed)
         if not cached and quick:

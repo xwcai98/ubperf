@@ -33,9 +33,10 @@ class Monitor:
     events: dict
 
 
-def monitor(path, kind, device=""):
+def monitor(path, kind, device="", events=None):
+    keys = events or EVENTS[kind]
     events = {}
-    for key in EVENTS[kind]:
+    for key in keys:
         alias = (path / "events" / key).read_text().strip()
         if not alias.startswith("config="):
             raise CaptureError(f"unsupported event alias {alias}")
@@ -53,16 +54,18 @@ def monitor(path, kind, device=""):
     )
 
 
-def discover_pmus(pcie=None, sllc=None, sys=Path("/sys")):
+def discover_pmus(pcie=None, sllc=None, sys=Path("/sys"), hha=None):
     base = sys / "bus/event_source/devices"
     result = {}
-    if sllc:
-        paths = {p.name: p for p in base.glob("hisi_sccl*_sllc*")}
-        wanted = set(paths) if sllc == "all" else set(sllc.split(","))
+    for kind, selection in (("hha", hha), ("sllc", sllc)):
+        if not selection:
+            continue
+        paths = {p.name: p for p in base.glob(f"hisi_sccl*_{kind}*")}
+        wanted = set(paths) if selection == "all" else set(selection.split(","))
         if not wanted or wanted - paths.keys():
-            raise CaptureError(f"missing SLLC PMU: {sllc}")
+            raise CaptureError(f"missing {kind.upper()} PMU: {selection}")
         for name in sorted(wanted):
-            result[name] = monitor(paths[name], "sllc")
+            result[name] = monitor(paths[name], kind)
     if pcie:
         nvme = sys / "class/nvme"
         devices = (

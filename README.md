@@ -1,6 +1,6 @@
 # ubperf
 
-ubperf 是 Ascend 950DT 的 UB 互连流量分析工具。它按端口统计 CPU 与 NPU、NPU 与 NPU 之间的收发量，支持实时监测、连续采样和离线回放。采集 UB 流量时也可以记录 PCIe 和 SLLC 性能事件。
+ubperf 是 Ascend 950 的 UB 互连流量分析工具。它按端口统计 CPU 与 NPU、NPU 与 NPU 之间的收发量，支持实时监测、连续采样和离线回放。采集 UB 流量时也可以记录 PCIe、SLLC 和 HHA 性能事件。
 
 [下载示例报告](examples/report.html) · [使用指南](docs/usage.md) · [命令参考](docs/reference.md)
 
@@ -39,7 +39,7 @@ ubperf record --npu 0 -- ./benchmark
 - **第一行**的两个 P7 是已标定的端口对。
 - **其余六行**中，NPU 2–7 各有一组收发量与两端匹配。虚线框表示可能经过的设备，仅凭计数无法确定实际转发路径。
 
-切换到 **D2D 同步拷贝**，可以看到 CPU 1 的 P7 接收了约 2,115 MiB，P5 发送了约 2,110 MiB。要比较两次实验的条件和结果，见[卡间拷贝复测](docs/validation/transfers.md#d2d-拷贝复测)。
+切换到 **D2D 同步拷贝**，可以看到 CPU 1 的 P7 接收了约 2,115 MiB，P5 发送了约 2,110 MiB。点击两颗 CPU 之间的 HCCS，查看[跨 CPU 读取标定](docs/topology.md#跨-cpu-读取标定)。要比较两次实验的条件和结果，见[卡间拷贝复测](docs/validation/transfers.md#d2d-拷贝复测)。
 
 选择 **NDS 异步读** 或 **NDS 异步写**，在流量拓扑中查看经过 Host 缓冲区的读写方向。切换到物理拓扑，可对照 Server 上 nvme3 的 PCIe 事件和 NPU 0 的 UB 端口流量。详见 [NDS 异步读写](docs/validation/transfers.md#nds-异步读写)。
 

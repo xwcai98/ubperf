@@ -15,7 +15,7 @@ def parser():
     doctor.add_argument(
         "--source",
         nargs="+",
-        choices=["host", "npu", "pcie", "sllc"],
+        choices=["host", "npu", "pcie", "sllc", "hha"],
         default=["host", "npu", "pcie", "sllc"],
     )
     doctor.add_argument("--dcmi", help="DCMI adapter for the NPU check")
@@ -34,11 +34,11 @@ def parser():
     calibration.add_argument("probes", nargs="+")
     calibration.add_argument("--inventory", help="default: cached local topology")
     calibration.add_argument("-o", "--output", default="calibrated.json")
-    probe = commands.add_parser("probe", help="run external A5 workload on idle devices")
+    probe = commands.add_parser("probe", help="calibrate UB ports or cross-socket CPU reads")
     probe.add_argument("--inventory", help="default: cached local topology")
-    probe.add_argument("--program", required=True)
-    probe.add_argument("--npu", required=True, help="explicit IDs or all")
-    probe.add_argument("--kind", choices=("host", "peer", "both"), default="both")
+    probe.add_argument("--program", help="external UB workload (host/peer/both)")
+    probe.add_argument("--npu", help="explicit IDs or all")
+    probe.add_argument("--kind", choices=("host", "peer", "both", "hccs"), default="both")
     probe.add_argument("--dcmi")
     probe.add_argument("--dir", required=True)
     probe.add_argument(
@@ -59,13 +59,14 @@ def parser():
                 action="store_true",
                 help="rescan NPU ports instead of using the five-minute cache",
             )
-            p.add_argument("--source", help="comma-separated host,npu,pcie,sllc")
+            p.add_argument("--source", help="comma-separated host,npu,pcie,sllc,hha")
             p.add_argument(
                 "--pcie",
                 nargs="?",
                 const="all",
                 help="NVMe controllers or full BDFs (default all NVMe)",
             )
+            p.add_argument("--hha", nargs="?", const="all", help="HHA rx_outer PMUs (default all)")
             p.add_argument("--sllc", nargs="?", const="all", help="PMU names (default all)")
             p.add_argument("-a", "--all", action="store_true", help="UB, NVMe PCIe and SLLC")
             p.add_argument("--host", help="chip ids: 0,1 or all")

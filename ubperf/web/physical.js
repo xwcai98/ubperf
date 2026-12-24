@@ -274,6 +274,59 @@ function coverageSummary(topology) {
   return `<div class="coverage"><span>${labels.join("　·　")}</span>${pending}</div>`;
 }
 
+// A socket pair is validated by CPU reads. No port or byte count is inferred.
+function socketDetails(topology, windowData) {
+  const {pmus, reads} = topology.hccs;
+  const rows = new Map(windowData.rows.map(r => [r.port, r]));
+  const socket = n => topology.numa[n].socket;
+  const table = reads.map(({reader, memory, rx_outer}) =>
+    `<tr><td>CPU ${socket(reader)} / NUMA ${reader}</td>
+     <td>CPU ${socket(memory)} / NUMA ${memory}</td>
+     <td>${socket(reader) === socket(memory) ? "同 CPU" : "跨 CPU"}</td>
+     <td>${fmt(rx_outer[0])}</td><td>${fmt(rx_outer[1])}</td></tr>`).join("");
+  const byCluster = group(Object.keys(pmus), p => p.split("_")[1].slice(4));
+  const groups = byCluster.map(([cluster, ports]) => {
+    const n = pmus[ports[0]];
+    const count = (kind, event) => {
+      const subset = ports.filter(p => p.includes("_" + kind));
+      const values = subset.map(p => rows.get(p)?.[event]).filter(v => v != null);
+      if (!values.length) return "—";
+      return fmt(values.reduce((a,b) => a+b,0)) +
+        (values.length < subset.length ? " (" + values.length + "/" + subset.length + ")" : "");
+    };
+    return `<tr><td>CPU ${socket(n)} / NUMA ${n}</td><td>${cluster}</td>
+      <td>${count("hha","rx_outer")}</td><td>${count("sllc","rx_data")}</td>
+      <td>${count("sllc","tx_data")}</td></tr>`;
+  }).join("");
+  return `<div id="pinInfo" role="status"><strong>HCCS · 跨 CPU 读取已验证</strong>
+    <p>按 CPU 规格标注互连。标定验证了跨 CPU 访问，未确定物理端口。事件计数不能直接换算为链路带宽。</p>
+    ${windowData.rows.length ? `<b>本窗口 · 原始事件增量</b>
+    <div class="wireScroll"><table><thead><tr><th>PMU 亲和节点</th><th>SCCL</th><th>HHA rx_outer</th><th>SLLC rx_data</th><th>SLLC tx_data</th></tr></thead>
+    <tbody>${groups}</tbody></table></div>
+    <p>按 SCCL 汇总，PMU 亲和节点不代表内存落点。— 表示未采集，括号内为已采集数量与总数。计数包含其他任务的访问。</p>` : ""}
+    <b>标定时的 HHA rx_outer · 扣除背景后的中位数</b>
+    <div class="wireScroll"><table><thead><tr><th>读取端</th><th>内存位置</th><th>范围</th><th>读 1 GiB</th><th>读 2 GiB</th></tr></thead>
+    <tbody>${table}</tbody></table></div></div>`;
+}
+
+function cpuContent(name, nodes, width) {
+  const {svgText} = topologySymbols;
+  const cols = Math.min(nodes.length, Math.max(1,Math.floor((width - 12) / 76)));
+  const stacked = width < 136 + 82 * nodes.length;
+  const size = Math.min(108, (width - (stacked ? 12 : 130)) / cols);
+  const start = (stacked ? 0 : 59) - (cols-1)*size/2;
+  const title = stacked ? 0 : start - size/2 - 44;
+  const scale = Math.min(1, 28 / (Math.ceil(nodes.length / cols)*24));
+  const chips = nodes.map((n,i) => {
+    const y = stacked ? 14 + (Math.floor(i/cols) - (Math.ceil(nodes.length / cols)-1)/2)*24*scale : 0;
+    return `<g class="numa-node" data-numa="${n}" transform="translate(${start+i%cols*size} ${y}) scale(${scale})">
+      <rect x="${4-size/2}" y="-12" width="${size-8}" height="24" rx="5" fill="#e8f2fc" stroke="#b6d2e9"/>
+      ${svgText(0,4,"NUMA "+n,12,"#164f79",600)}</g>`;
+  }).join("");
+  return `<g transform="translate(${title} ${stacked?-13:0})"><g transform="translate(-48 0) scale(${stacked ? .55 : .85})">
+    <use href="#cpuIcon" color="var(--device)"/></g>${svgText(0,6,name,17,"#164f79",700)}</g>${chips}`;
+}
+
 function physicalView(topology, windowData, focus, showAll) {
   const rows = new Map(
     (windowData?.rows || [])
@@ -283,7 +336,8 @@ function physicalView(topology, windowData, focus, showAll) {
   const ports = [...new Set([...Object.keys(topology?.ports || {}), ...rows.keys()])];
   const { device, name, label, svgText, icons } = topologySymbols;
   const natural = (a, b) => a.localeCompare(b, "en", { numeric: true });
-  const devices = [...new Set(ports.map(device))].sort(natural);
+  const socketIds = Object.values(topology?.numa || {}).map(n => "host:" + n.socket);
+  const devices = [...new Set([...ports.map(device), ...socketIds])].sort(natural);
   const chips = devices.filter((d) => d.startsWith("host:"));
   const cards = devices.filter((d) => d.startsWith("npu:"));
   const nics = topology?.nics || {};
@@ -352,6 +406,20 @@ function physicalView(topology, windowData, focus, showAll) {
           : n < 1048576
             ? (n / 1024).toFixed(1) + " KiB"
             : Number((n / 1048576).toFixed(2)) + " MiB";
+  const bridge = topology?.hccs && chips.length === 2 && row.get(chips[0]) === row.get(chips[1]);
+  const [left,right] = [...chips].sort((a,b) => x.get(a)-x.get(b));
+  const edgeX = d => x.get(d) + (d === left ? 1 : -1)*((widths?.get(d) ?? hostWidth)/2-9);
+  function socketLink() {
+    if (!bridge) return "";
+    const a=edgeX(left), b=edgeX(right), mid=(a+b)/2;
+    const ink = focus === "hccs" ? "#1252a0" : "#365678";
+    return `<g class="hw-link" data-device="hccs" tabindex="0" role="button" aria-label="HCCS 跨 CPU 读取标定" transform="translate(0 41)" style="cursor:pointer">
+      <title>点击查看跨 CPU 读取标定及本窗口计数</title>
+      <path d="M${a-37} 0 H${b+37}" stroke="${ink}" stroke-width="3"/>
+      <circle cx="${a-37}" r="4" fill="${ink}"/><circle cx="${b+37}" r="4" fill="${ink}"/>
+      <rect x="${mid-30}" y="-13" width="60" height="26" rx="7" fill="${ink}"/>
+      ${svgText(mid,4,"HCCS",13,"white",700)}</g>`;
+  }
   function node(d) {
     const cpu = d.startsWith("host:"),
       cx = x.get(d),
@@ -363,12 +431,14 @@ function physicalView(topology, windowData, focus, showAll) {
     const border = active ? "var(--traffic)" : picked ? "var(--device)" : "var(--idle)";
     const fill = "var(--surface)", ink = "var(--device)";
     const icon = cpu ? -63 : 0;
+    const nodes = Object.keys(topology?.numa || {}).filter(n => "host:" + topology.numa[n].socket === d).sort(natural);
     const title = cpu
       ? svgText(0, 6, name(d), 19, ink, 700)
       : svgText(0, 26, name(d), 16, ink, 700);
     return `<g class="hw" data-muted="${!!hot && !active && !picked}" data-active="${active}" data-device="${d}" tabindex="0" role="button" aria-label="${name(d)}" transform="translate(${cx} ${cy})">
       <rect x="${-w / 2}" y="${cpu ? -32 : -44}" width="${w}" height="${cpu ? 64 : 88}" rx="10" fill="${fill}" stroke="${border}" stroke-width="${d === focus ? 3 : active ? 2.5 : 1.5}"/>
-      <use href="#${cpu ? "cpu" : "npu"}Icon" x="${icon}" y="${cpu ? 0 : -11}" color="${ink}"/>${title}</g>`;
+      ${nodes.length ? cpuContent(name(d),nodes,w-(bridge?84:0)) :
+        `<use href="#${cpu ? "cpu" : "npu"}Icon" x="${icon}" y="${cpu ? 0 : -11}" color="${ink}"/>${title}`}</g>`;
   }
   function style(e) {
     if (e.kind === "device") {
@@ -605,7 +675,7 @@ function physicalView(topology, windowData, focus, showAll) {
           : "点击设备查看端口。" + hint;
   const nic = nics[selected];
   const nicCount = Object.keys(nics).length;
-  const details = storage.details
+  const details = bridge && focus === "hccs" ? socketDetails(topology, windowData) : storage.details
     ? `<div id="pinInfo" role="status">${storage.details}</div>`
     : nic
     ? `<div id="pinInfo" role="status">${selected}　${nic.interfaces.join(" · ")}　UB 可达：${nic.ub_npus.map(id => "NPU " + id).join("、") || "未报告"}${nicInfo(nic, topology.numa)}</div>`
@@ -615,8 +685,9 @@ function physicalView(topology, windowData, focus, showAll) {
     ${nicCount || peerLinks.some(e => e.kind === "device") ? '<small style="color:#0e7490">青蓝色点划线 · UB 可达，端口待标定</small>' : ""}
     <button ${peerLinks.length ? "" : "hidden"} id="mesh" class="push" aria-pressed="${showAll}">${showAll ? "收起卡间连线" : "全部卡间连线 (" + peerLinks.length + ")"}</button></div>
     ${coverageSummary(topology)}
+    ${bridge ? '<small>点击 HCCS 查看跨 CPU 读取标定和事件计数</small>' : ""}
     ${storage.count ? '<small>点击 SSD 查看 PCIe 链路详情</small>' : ""}
-    <div class="wireScroll"><svg style="min-width:${Math.max(920, width * 0.85)}px" viewBox="0 ${-storage.height} ${width} ${height + storage.height}" role="group" aria-label="设备拓扑与端口连接">${icons}${panels}${storage.svg}${nicLinks.join("")}${hostDrawing}${paths}${captions}${devices.map(node).join("")}${pinLabels}${nicNodes}</svg></div>
+    <div class="wireScroll"><svg style="min-width:${Math.max(920, width * 0.85)}px" viewBox="0 ${-storage.height} ${width} ${height + storage.height}" role="group" aria-label="设备拓扑与端口连接">${icons}${panels}${storage.svg}${nicLinks.join("")}${hostDrawing}${paths}${captions}${devices.map(node).join("")}${socketLink()}${pinLabels}${nicNodes}</svg></div>
     ${nicMatrix(nics, cards, selected)}
     ${details}${localityTable(topology, selected)}</div>`;
 }

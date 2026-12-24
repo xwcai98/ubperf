@@ -30,7 +30,7 @@ def html(path, windows, comparisons=(), topology=None):
             "ub_pairs": topology.get("ub_pairs", []),
             "links": [{"a": link["a"], "b": link["b"]} for link in topology["links"]],
         }
-        for key in ("numa", "nics", "nvme", "nvme_details"):
+        for key in ("numa", "hccs", "nics", "nvme", "nvme_details"):
             if topology.get(key):
                 inventory[key] = topology[key]
     payload = {"windows": windows, "references": comparisons, "inventory": inventory}

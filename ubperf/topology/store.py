@@ -40,6 +40,8 @@ def lookup(name=CALIBRATION):
                     "UB topology changed. Recalibrate before using cached links.", file=sys.stderr
                 )
                 return None
+            if known and data.get("hccs") and known.get("numa") != data.get("numa"):
+                data.pop("hccs")
         return data
     except (OSError, ValueError, RuntimeError) as error:
         print(f"Topology cache unavailable: {error}", file=sys.stderr)
@@ -55,6 +57,8 @@ def compatible(a, b):
 
 
 def _merge(old, new):
+    if old.get("hccs") and "hccs" not in new and old.get("numa") == new.get("numa"):
+        new = dict(new, hccs=old["hccs"])
     links = {frozenset((link["a"], link["b"])): link for link in old["links"]}
     for link in new["links"]:
         links[frozenset((link["a"], link["b"]))] = link
@@ -73,14 +77,17 @@ def _write(folder, data, kind):
             (folder / CALIBRATION).unlink()
         clean = dict(data, links=[])
         clean.pop("failures", None)
+        clean.pop("hccs", None)
         raw(folder / INVENTORY, clean)
         if previous and compatible(previous, data):
-            previous = dict(data, links=previous["links"], failures=previous.get("failures", []))
+            previous = _merge(previous, dict(data, links=[], failures=previous.get("failures", [])))
             raw(folder / CALIBRATION, previous)
-        if not data["links"]:
+        if not data["links"] and not data.get("hccs"):
             return
     else:
         known = _read(folder / INVENTORY)
+        if known and data.get("hccs") and known.get("numa") != data.get("numa"):
+            raise ValueError("NUMA inventory changed; run topo discover")
         if known and not compatible(known, data):
             raise ValueError("inventory changed; rediscover and recalibrate")
     if previous and compatible(previous, data):

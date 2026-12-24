@@ -17,7 +17,7 @@
 
 ## 端口对调度与并发读取
 
-A5-08，驱动 25.6.rc3.1。检查目标机 `dcmi_interface_api.h` 和 `libdcmi.so` 的导出符号。`dcmiv2_get_ub_port_link_status` 返回链路状态数组。`dcmiv2_get_port_pkt_stats_info` 接受一个 `udie_id` 和一个 `port_id`。未找到一次读取多个 UB 端口报文计数的接口。
+双路 Server，驱动 25.6.rc3.1。检查目标机 `dcmi_interface_api.h` 和 `libdcmi.so` 的导出符号。`dcmiv2_get_ub_port_link_status` 返回链路状态数组。`dcmiv2_get_port_pkt_stats_info` 接受一个 `udie_id` 和一个 `port_id`。未找到一次读取多个 UB 端口报文计数的接口。
 
 对照版本为 `a3867c1`。各组运行 `record --interval 0.05 --count 5`，加载相同标定库。5 个连续窗口共用 6 份快照。下表单位为 ms，取中位数。每份快照按端口读取中点计算两端时差，包含无流量端口对。报告中的边界时差按窗口取起止两次时差的较大值。
 
@@ -38,7 +38,7 @@ A5-08，驱动 25.6.rc3.1。检查目标机 `dcmi_interface_api.h` 和 `libdcmi.
 
 ## 1.0.0 实机回归
 
-2026-12-22，A5-08。以下耗时取自单次运行，用于检查工具行为。
+2026-12-22，双路 Server。以下耗时取自单次运行，用于检查工具行为。
 
 | 测试 | 结果 |
 |---|---|

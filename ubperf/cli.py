@@ -49,6 +49,18 @@ def topo_command(args):
     if args.action == "probe":
         from ubperf.topology.probe import sweep
 
+        if args.kind == "hccs":
+            from ubperf.topology import hccs
+
+            if args.npu or args.program or args.dcmi:
+                raise ValueError("HCCS probe does not use --npu, --program or --dcmi")
+            data = hccs.run(_inventory(args), args.dir, args.missing)
+            if data:
+                store.remember(data)
+                topology.show(data)
+            return
+        if not args.npu or not args.program:
+            raise ValueError("UB probe requires --npu and --program")
         data = _inventory(args)
         available = {Port.parse(p).device for p in data["ports"] if p.startswith("npu:")}
         devices = available if args.npu == "all" else ids(args.npu)
@@ -56,8 +68,14 @@ def topo_command(args):
             raise ValueError("unknown NPU in topology")
         reader = DcmiReader(args.dcmi) if args.dcmi else None
         return sweep(
-            data, args.program, devices, args.dir, reader, args.kind,
-            missing=args.missing, on_update=store.remember,
+            data,
+            args.program,
+            devices,
+            args.dir,
+            reader,
+            args.kind,
+            missing=args.missing,
+            on_update=store.remember,
         )
     if args.action == "discover" and args.refresh_from:
         data = topology.refresh(topology.load(args.refresh_from, live=True))

@@ -1,12 +1,28 @@
-# UB 端口标定
+# 设备拓扑与标定
 
 [README](../README.md) · [命令参考](reference.md)
 
 标定库保存本机经过传输验证的 UB 端口对。拓扑图按 Host 端口连接给 NPU 分组，无法确定唯一 CPU 的卡单独显示。连线不表示 NUMA 归属或中间转发路径。
 
-首次测试一种搬运方式时，采集两端全部 UB 端口。A5-08 上，NPU 0 通过 `aclrtMemcpy` 访问 Host 时使用 P7，AIV 使用 P6。用 `--pair` 限定到 P7 会漏掉 AIV 流量。
+首次测试一种搬运方式时，采集两端全部 UB 端口。双路 Server 上，NPU 0 通过 `aclrtMemcpy` 访问 Host 时使用 P7，AIV 使用 P6。用 `--pair` 限定到 P7 会漏掉 AIV 流量。
 
-## 哪些步骤会产生流量？
+## 跨 CPU 读取标定
+
+双路鲲鹏服务器可单独标定跨 CPU 读取。先用 `ubperf topo discover` 建立本机清单。以下命令在同一账号下运行，需要 Linux AArch64、libnuma、系统级 perf 权限和各 NUMA 节点的 HHA 计数器。
+
+```bash
+ubperf doctor --source hha sllc
+ubperf topo probe --kind hccs --dir samples/cpu-read
+ubperf stat --hha --sllc --duration 5 --html cpu.html
+```
+
+标定只占用 CPU 和内存。每颗 CPU 选一个核心，轮流读取各 NUMA 节点上的 512 MiB 缓冲区，每次读 1 GiB 或 2 GiB，各测三轮。程序检查内存页归属和 CRC，扣除前后的背景计数，取目标节点的 HHA `rx_outer` 中位数。两档跨 CPU 计数比须在 1.5 至 2.5 之间，1 GiB 至少产生一万次事件，同 CPU 对照的绝对值不能超过对应跨 CPU 计数的 20%。
+
+通过后，`samples/cpu-read/topology.json` 和本机标定库中的 `hccs` 保存测点映射和结果。每组的 `read-*.json` 保留各轮事件增量。复测请换一个新目录，已有标定时可用 `--missing` 跳过。NUMA 布局改变后重新发现并标定。
+
+打开「物理拓扑」，CPU 框内显示所属 NUMA 节点。点击 HCCS，分别查看本窗口的原始计数和标定时的对照结果。HCCS 按双路鲲鹏平台规格标注，测试验证的是跨 CPU 访问。物理端口和链路带宽无法从这些计数直接得出。
+
+## UB 标定的哪些步骤会产生流量？
 
 ```mermaid
 flowchart LR

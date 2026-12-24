@@ -56,6 +56,7 @@ sequenceDiagram
 
 - `--baseline 2` 先采集 2 秒背景流量。保留原始速率，另算扣除背景后的速率，最低为零。
 - `--payload host:1:1:7/tx=67108864` 指定每个窗口该端口该方向的有效字节。平均载荷为有效字节除以业务包数，有效占比为有效字节除以业务与控制字节之和。多路径传输需先拆分载荷。
+- HHA `rx_outer` 统计来自其他 CPU 插槽的操作次数。计数包含其他任务，不同操作的每次传输量可能不同。见[跨 CPU 读取标定](topology.md#跨-cpu-读取标定)。
 - PCIe 按上游根端口匹配 PMU，按设备地址过滤。单目标采集双向 MRd、MWr、Cpl Flux。多个目标共享 PMU 时，每个目标只读 `rx_mwr_flux` 和 `tx_cpl_flux`。SLLC 采集双向 data、req。两类事件均未标定为字节。
 
 ## URMA 和 UBMEM

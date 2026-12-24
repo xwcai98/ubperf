@@ -19,7 +19,7 @@ const volume = (x) => {
 const sum = (rows, key) => rows.reduce((s, r) => s + r[key], 0);
 let selected = 0,
   view = "traffic";
-const isPMU = (s) => s === "pcie" || s === "sllc";
+const isPMU = (s) => s === "pcie" || s === "sllc" || s === "hha";
 const events = (r) => Object.keys(r).filter((k) => /^(tx|rx)_/.test(k) && !k.endsWith("_per_s"));
 const hasUB = sides.some((s) => !isPMU(s));
 document.querySelectorAll("[data-view], footer").forEach((e) => e.hidden = !hasUB);
@@ -71,7 +71,7 @@ function monitorPanel(side, rows) {
       <div><span class="track"><i style="width:${100 * rate / peak[index]}%"></i></span>${fmt(rate,1)}/s</div>
       ${net == null ? "" : "<small>扣基线 " + fmt(net,1) + "/s</small>"}</td>`;
   }
-  return `<section><div class="row"><h2>${side === "pcie" ? "PCIe" : "SLLC"}</h2>
+  return `<section><div class="row"><h2>${side === "pcie" ? "PCIe" : side.toUpperCase()}</h2>
     <small>原始增量与每秒速率 · 每列独立缩放 · 不折算字节</small></div>
     <div class="table"><table><thead><tr><th>PMU${side === "pcie" ? " @ BDF" : ""}</th>
     ${keys.map(k => "<th>"+k+"</th>").join("")}</tr></thead><tbody>

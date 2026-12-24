@@ -52,24 +52,25 @@
 |---|---|
 | 无选择参数 | 全部 Host 和 NPU UB 端口 |
 | `-a` / `--all` | 两端 UB、全部本地 NVMe 控制器和 SLLC 监测点 |
-| `--source pcie,sllc` | 只采指定类别。可选 `host,npu,pcie,sllc` |
+| `--source pcie,sllc` | 只采指定类别。可选 `host,npu,pcie,sllc,hha` |
 | `--host-nl` | 采集 Host 端口的 [URMA 和 UBMEM 包数](metrics.md#urma-和-ubmem)。读取可能影响其他采集器 |
 | `--host 0,1` / `--npu 0,3` | Host 芯片或 NPU 设备。支持逗号列表和 `all` |
 | `--unit 1 --port 5,6` | 同时过滤已选两端的 Die 或 UB 单元及端口 |
 | `--target host:1:1:7` | `host:芯片:Die:端口` |
 | `--target npu:0:0:0` | `npu:设备:UB单元:端口` |
 | `--pcie nvme0,nvme1` | NVMe 控制器名或 PCI 地址，例如 `0000:a4:00.0`。只支持域 0000 |
+| `--hha` | 读取全部 HHA 的 `rx_outer`，也可指定逗号分隔的 PMU 名称。需要显式启用，`--all` 保持原采集范围 |
 | `--sllc hisi_sccl9_sllc2` | 指定 SLLC 监测点，可用逗号分隔 |
 | `--linked` | 在已选范围内，只读两端都入选的已标定端口对 |
 | `--pair npu:0,npu:5` | 仅采标定库中连接两个设备的 UB 端口 |
 
-`--target` 可重复，跳过 UB 枚举，不能与其他 UB 选择参数混用。`--target` 和 `--pair` 均可追加 `--pcie`、`--sllc`。单独使用 `--pcie` 或 `--sllc` 时默认选择该类全部目标。
+`--target` 可重复，跳过 UB 枚举，不能与其他 UB 选择参数混用。`--target` 和 `--pair` 均可追加 `--pcie`、`--sllc`、`--hha`。单独使用任一选项 时默认选择该类全部目标。
 
 ## 权限与依赖
 
 - **Host UB** 使用 `ubctl ls` 枚举，保留 DOWN 端口。非 root 进程通过 `sudo -n ubctl` 查询。先在同一交互终端执行 `sudo -v`。
-- **NPU UB** 默认调用 `hccn_tool`。设备号来自 `/dev/davinciN`。用 `hccn_tool -g -link` 逐卡查询 UB 单元和端口，保留 DOWN 端口。指定 `--topology` 时复用本机清单。指定 `--target` 时直接读取目标端口。
-- **PCIe / SLLC** 需要 Linux AArch64、兼容的 HiSilicon sysfs 事件和系统级 perf 权限。工具直接调用 `perf_event_open`，无需安装 perf 命令。
+- **NPU UB** 设备号来自 `/dev/davinciN`。通过驱动逐卡查询 UB 单元和端口，保留 DOWN 端口。指定 `--topology` 时复用本机清单。指定 `--target` 时直接读取目标端口。
+- **PCIe / SLLC / HHA** 需要 Linux AArch64、兼容的 HiSilicon sysfs 事件和系统级 perf 权限。工具直接调用 `perf_event_open`，无需安装 perf 命令。
 
 使用 `sudo` 启动整个工具时，输出归 root，随附的程序也以 root 运行。普通用户负载可在独立终端运行，配合定时采样。
 
@@ -90,7 +91,7 @@ ubperf top --npu all --dcmi ./ubperf_dcmi.so --count 5
 
 `stat`、`top` 和 `record` 加载本机标定库后自动配对。两个端口都有空闲线程和可用查询资源时，调度器连续提交两次读取。其他端口照常采集。单线程按顺序读取。驱动仍逐端口返回计数，实际时差见报告中的「边界时差」。
 
-| 需求 | 参数 | A5-08 采集范围 |
+| 需求 | 参数 | 双路 Server 采集范围 |
 |---|---|---|
 | 查未知流量 | `--npu all` | 152 个 NPU 端口 |
 | 缩短全量扫描 | `--npu all --dcmi-by-unit` | 152 个 NPU 端口，UB0 和 UB1 可并发 |
@@ -105,7 +106,7 @@ ubperf top --topology samples/calibrated.json --npu all --linked
 ```
 
 - `--linked` 需要本机标定库或显式指定的 `--topology`，不能与 `--all`、`--pair` 或 `--target` 同用。筛选后没有完整端口对时返回错误。未标定路径即使有流量也会被排除。
-- `record -- 程序` 配置 DCMI 后默认按 UB 单元并行，`--workers 1` 可切回串行。其他模式下 DCMI 默认每卡串行。`--dcmi-by-unit` 允许同一卡的 UB0 和 UB1 并发，同一单元仍串行。此模式在 A5-08 上验证。出现长尾或频繁重试时，去掉该选项或减少 `--workers`。
+- `record -- 程序` 配置 DCMI 后默认按 UB 单元并行，`--workers 1` 可切回串行。其他模式下 DCMI 默认每卡串行。`--dcmi-by-unit` 允许同一卡的 UB0 和 UB1 并发，同一单元仍串行。此模式在 双路 Server 上验证。出现长尾或频繁重试时，去掉该选项或减少 `--workers`。
 - Python 调用方可传入 `Session(ports, links=inventory["links"], reader=reader)`。用 `DcmiReader(path, by_unit=True)` 开启单元并发。调用方需核对标定库与采集主机一致。
 
 ## Python API

@@ -816,5 +816,155 @@
       "current_rate": 32,
       "current_width": 4
     }
+  },
+  "hccs": {
+    "pmus": {
+      "hisi_sccl0_hha0": 0,
+      "hisi_sccl0_hha1": 0,
+      "hisi_sccl0_hha2": 0,
+      "hisi_sccl0_hha3": 0,
+      "hisi_sccl1_hha0": 1,
+      "hisi_sccl1_hha1": 1,
+      "hisi_sccl1_hha2": 1,
+      "hisi_sccl1_hha3": 1,
+      "hisi_sccl8_hha0": 2,
+      "hisi_sccl8_hha1": 2,
+      "hisi_sccl8_hha2": 2,
+      "hisi_sccl8_hha3": 2,
+      "hisi_sccl9_hha0": 3,
+      "hisi_sccl9_hha1": 3,
+      "hisi_sccl9_hha2": 3,
+      "hisi_sccl9_hha3": 3,
+      "hisi_sccl0_ddrc0_0": 0,
+      "hisi_sccl0_ddrc0_1": 0,
+      "hisi_sccl0_ddrc1_0": 0,
+      "hisi_sccl0_ddrc1_1": 0,
+      "hisi_sccl0_ddrc2_0": 0,
+      "hisi_sccl0_ddrc2_1": 0,
+      "hisi_sccl0_ddrc3_0": 0,
+      "hisi_sccl0_ddrc3_1": 0,
+      "hisi_sccl0_ddrc4_0": 0,
+      "hisi_sccl0_ddrc4_1": 0,
+      "hisi_sccl0_ddrc5_0": 0,
+      "hisi_sccl0_ddrc5_1": 0,
+      "hisi_sccl1_ddrc0_0": 1,
+      "hisi_sccl1_ddrc0_1": 1,
+      "hisi_sccl1_ddrc1_0": 1,
+      "hisi_sccl1_ddrc1_1": 1,
+      "hisi_sccl1_ddrc2_0": 1,
+      "hisi_sccl1_ddrc2_1": 1,
+      "hisi_sccl1_ddrc3_0": 1,
+      "hisi_sccl1_ddrc3_1": 1,
+      "hisi_sccl1_ddrc4_0": 1,
+      "hisi_sccl1_ddrc4_1": 1,
+      "hisi_sccl1_ddrc5_0": 1,
+      "hisi_sccl1_ddrc5_1": 1,
+      "hisi_sccl8_ddrc0_0": 2,
+      "hisi_sccl8_ddrc0_1": 2,
+      "hisi_sccl8_ddrc1_0": 2,
+      "hisi_sccl8_ddrc1_1": 2,
+      "hisi_sccl8_ddrc2_0": 2,
+      "hisi_sccl8_ddrc2_1": 2,
+      "hisi_sccl8_ddrc3_0": 2,
+      "hisi_sccl8_ddrc3_1": 2,
+      "hisi_sccl8_ddrc4_0": 2,
+      "hisi_sccl8_ddrc4_1": 2,
+      "hisi_sccl8_ddrc5_0": 2,
+      "hisi_sccl8_ddrc5_1": 2,
+      "hisi_sccl9_ddrc0_0": 3,
+      "hisi_sccl9_ddrc0_1": 3,
+      "hisi_sccl9_ddrc1_0": 3,
+      "hisi_sccl9_ddrc1_1": 3,
+      "hisi_sccl9_ddrc2_0": 3,
+      "hisi_sccl9_ddrc2_1": 3,
+      "hisi_sccl9_ddrc3_0": 3,
+      "hisi_sccl9_ddrc3_1": 3,
+      "hisi_sccl9_ddrc4_0": 3,
+      "hisi_sccl9_ddrc4_1": 3,
+      "hisi_sccl9_ddrc5_0": 3,
+      "hisi_sccl9_ddrc5_1": 3,
+      "hisi_sccl0_sllc0": 0,
+      "hisi_sccl0_sllc1": 0,
+      "hisi_sccl0_sllc2": 0,
+      "hisi_sccl10_sllc0": 2,
+      "hisi_sccl10_sllc1": 2,
+      "hisi_sccl1_sllc0": 1,
+      "hisi_sccl1_sllc1": 1,
+      "hisi_sccl1_sllc2": 1,
+      "hisi_sccl2_sllc0": 0,
+      "hisi_sccl2_sllc1": 0,
+      "hisi_sccl8_sllc0": 2,
+      "hisi_sccl8_sllc1": 2,
+      "hisi_sccl8_sllc2": 2,
+      "hisi_sccl9_sllc0": 3,
+      "hisi_sccl9_sllc1": 3,
+      "hisi_sccl9_sllc2": 3
+    },
+    "reads": [
+      {
+        "reader": 0,
+        "memory": 0,
+        "rx_outer": [
+          143652,
+          168365
+        ]
+      },
+      {
+        "reader": 0,
+        "memory": 1,
+        "rx_outer": [
+          18231,
+          -27745
+        ]
+      },
+      {
+        "reader": 0,
+        "memory": 2,
+        "rx_outer": [
+          32097833,
+          64119271
+        ]
+      },
+      {
+        "reader": 0,
+        "memory": 3,
+        "rx_outer": [
+          32270519,
+          63938513
+        ]
+      },
+      {
+        "reader": 2,
+        "memory": 0,
+        "rx_outer": [
+          32289181,
+          65364380
+        ]
+      },
+      {
+        "reader": 2,
+        "memory": 1,
+        "rx_outer": [
+          32055699,
+          64202515
+        ]
+      },
+      {
+        "reader": 2,
+        "memory": 2,
+        "rx_outer": [
+          -55106,
+          -406738
+        ]
+      },
+      {
+        "reader": 2,
+        "memory": 3,
+        "rx_outer": [
+          17113,
+          40859
+        ]
+      }
+    ]
   }
 }
