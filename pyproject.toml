@@ -7,6 +7,7 @@ name = "ubperf"
 version = "1.0.0"
 description = "Ascend UB port collection and offline traffic analysis"
 requires-python = ">=3.8"
+license = {file = "LICENSE"}
 
 [project.scripts]
 ubperf = "ubperf.cli:main"

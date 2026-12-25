@@ -12,6 +12,7 @@ def build():
     target.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         pkg = Path(tmp) / "ubperf"
+        shutil.copyfile(root / "LICENSE", Path(tmp) / "LICENSE")
         source = root / "ubperf"
         for src in source.rglob("*"):
             if src.is_file() and src.suffix in {".py", ".html", ".css", ".js"}:

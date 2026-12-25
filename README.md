@@ -1,8 +1,10 @@
 # ubperf
 
-ubperf 是 Ascend 950 的 UB 互连流量分析工具。它按端口统计 CPU 与 NPU、NPU 与 NPU 之间的收发量，支持实时监测、连续采样和离线回放。采集 UB 流量时也可以记录 PCIe、SLLC、HHA 和 DDRC 性能事件。
+ubperf 用于分析 Ascend 950 上的 UB 互连流量。运行一次 Host 与 NPU 之间的拷贝，或两张 NPU 之间的传输，就能在报告里查看哪些端口参与了收发、各端口分担了多少流量，以及是否记录到 URMA 或 UBMEM 报文。
 
-[下载示例报告](examples/report.html) · [使用指南](docs/usage.md) · [命令参考](docs/reference.md)
+[示例报告](examples/report.html) · [快速开始](#快速开始) · [使用指南](docs/usage.md) · [命令参考](docs/reference.md) · [English summary](#english-summary)
+
+可以直接监测已有任务，也可以用 `ubperf record` 启动测试程序。排查带宽变化时，用 `ubperf compare` 对比多轮采集的端口速率、控制报文和硬件计数。端口计数包含同一时段的其他流量，不能单独证明数据经过了哪台中间设备。
 
 ## 快速开始
 
@@ -59,3 +61,13 @@ ubperf record --npu 0 -- ./benchmark
 | [常见问题](docs/faq.md) | 排查权限错误、拓扑缺失和两端计数偏差 |
 | [实测记录](docs/validation.md) | A5 八卡环境下的传输实验与采集开销 |
 | [项目架构](docs/architecture.md) | 模块职责、数据流、打包和示例报告生成 |
+
+## English summary
+
+ubperf measures UB traffic between a host and Ascend 950 NPUs and between pairs of NPUs. It shows how traffic is distributed across ports and reports URMA and UBMEM packet counts when the driver exposes them. On supported Linux AArch64 hosts, it can also collect PCIe, SLLC, HHA and DDRC events.
+
+Run `ubperf record --npu 0 -- ./benchmark` to capture a workload, or open the [sample report](examples/report.html) in a browser. Use `ubperf compare a.json b.json` to compare runs offline with Python 3.8 or later. Offline analysis requires no Ascend hardware or drivers.
+
+## License
+
+[MIT](LICENSE) · Copyright (c) 2026 xwcai98
